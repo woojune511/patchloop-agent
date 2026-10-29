@@ -8,19 +8,21 @@ import subprocess
 import sys
 import time
 import uuid
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from decimal import Decimal
 from pathlib import Path
 
 from patchloop.agent.model import OpenAIResponsesAdapter
 from patchloop.agent.usage_diagnostics import provider_usage_evidence, usage_token_value
 from patchloop.artifacts import ArtifactStore
-from patchloop.deadline import ExecutionDeadline
+from patchloop.deadline import ExecutionDeadline, ExecutionDeadlineExceeded
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
 from patchloop.dev.state import DevJournal
 from patchloop.util import sha256_json
 
 MODEL = "gpt-5.4-mini-2026-03-17"
+FULL_MODEL = "gpt-5.4-2026-03-05"
+FULL_MAX_INPUT_TOKENS = 250000
 UPSTREAM_REVISION = "a83fcae82d2a08f0ee0c688f9d137b3566c097f8"
 # The explicitly authorized rerun shares USD 24 with the stopped first attempt.
 PRIOR_COST_NANOS = 2403000
@@ -101,21 +103,109 @@ class CountedModel:
 
     def __init__(
         self, client, config, root: Path, deadline: ExecutionDeadline, *,
-        cap_usd=ROW_CAP, max_calls=40, max_input_tokens=400000,
+        cap_usd=ROW_CAP, max_calls=40, max_input_tokens=None, model=MODEL,
+        stop_event=None, admission_lock=None,
     ):
         if client.max_retries != 0:
             raise ValueError("zero SDK retries required")
+        if model not in (MODEL, FULL_MODEL):
+            raise ValueError("an exact supported model snapshot is required")
+        if (stop_event is None) != (admission_lock is None):
+            raise ValueError("shared stop event and admission lock must be supplied together")
         if type(max_calls) is not int or max_calls <= 0:
             raise ValueError("positive model call limit required")
+        if max_input_tokens is None:
+            max_input_tokens = FULL_MAX_INPUT_TOKENS if model == FULL_MODEL else 400000
         if type(max_input_tokens) is not int or max_input_tokens <= 0:
             raise ValueError("positive input token limit required")
+        if model == FULL_MODEL and max_input_tokens > FULL_MAX_INPUT_TOKENS:
+            raise ValueError("full-model input must stay within the reviewed 250000-token bound")
         self.client, self.config, self.deadline = client, config, deadline
+        self.model = model
+        self.stop_event, self.admission_lock = stop_event, admission_lock
         self.max_calls, self.max_input_tokens = max_calls, max_input_tokens
-        self.ledger = DevCostLedger(cap_usd, pricing_for_model(MODEL))
+        self.ledger = DevCostLedger(cap_usd, pricing_for_model(model))
         self.journal = DevJournal(root, "run_dev_minimodel")
         self.store = ArtifactStore(root / "artifacts")
         self.calls = 0
         self.uncertain = False
+
+    def _stop(self):
+        self.uncertain = True
+        if self.stop_event is not None:
+            self.stop_event.set()
+
+    def _check_stop(self):
+        if self.uncertain or (self.stop_event is not None and self.stop_event.is_set()):
+            raise OperationalStop("provider accounting or peer execution is uncertain")
+
+    @contextmanager
+    def _admission_guard(self):
+        if self.admission_lock is None:
+            yield
+            return
+        while True:
+            self._check_stop()
+            if self.admission_lock.acquire(timeout=self.deadline.bounded_timeout(0.1)):
+                break
+        try:
+            yield
+        finally:
+            self.admission_lock.release()
+
+    def _admit_request(self, request):
+        from minisweagent.exceptions import LimitsExceeded
+
+        # Linearize count and dispatch admission across workers, not response waits.
+        # A call admitted here may settle after another worker sets the stop event.
+        try:
+            with self._admission_guard():
+                self._check_stop()
+                if self.calls >= self.max_calls:
+                    raise LimitsExceeded({"role": "exit", "extra": {"exit_status": "CallLimit"}})
+                self.deadline.check()
+                identity = self.store.put_json(request).content_hash
+                self.journal.append("external_count_started", {"request_hash": identity})
+                self._check_stop()
+                try:
+                    count = self.client.responses.input_tokens.count(
+                        **OpenAIResponsesAdapter._count_payload(request),
+                        timeout=self.deadline.bounded_timeout(120),
+                    ).input_tokens
+                    if type(count) is not int or count < 0:
+                        raise ValueError("invalid input count")
+                except Exception as exc:
+                    self._stop()
+                    with suppress(Exception):
+                        self.journal.append("external_count_failed", provider_error_metadata(exc))
+                    raise OperationalStop("input counting failed; no retry") from exc
+                self.journal.append("external_count_finished", {"input_tokens": count})
+                self._check_stop()
+                admitted = self.ledger.admit(count, desired_output_ceiling=25000)
+                if (
+                    admitted is None or count > self.max_input_tokens
+                    or count + admitted.output_ceiling > 400000
+                ):
+                    raise LimitsExceeded(
+                        {"role": "exit", "extra": {"exit_status": "CostOrContextLimit"}}
+                    )
+                request["max_output_tokens"] = admitted.output_ceiling
+                self.deadline.check()
+                self._check_stop()
+                self.calls += 1
+                self.journal.append(
+                    "external_dispatch_started",
+                    {"request_hash": self.store.put_json(request).content_hash,
+                     "reservation_nanos": admitted.reserved_cost_nanos, "call": self.calls},
+                )
+                self.uncertain = True
+                return count, admitted
+        except (LimitsExceeded, ExecutionDeadlineExceeded):
+            # Known row limits admit no generation and do not stop healthy peers.
+            raise
+        except BaseException:
+            self._stop()
+            raise
 
     def get_template_vars(self, **kwargs):
         return self.config
@@ -141,20 +231,16 @@ class CountedModel:
         )
 
     def query(self, messages):
-        from minisweagent.exceptions import FormatError, LimitsExceeded
+        from minisweagent.exceptions import FormatError
         from minisweagent.models.utils.actions_toolcall_response import (
             BASH_TOOL_RESPONSE_API,
             finish_reason_from_responses_api,
             parse_toolcall_actions_response,
         )
 
-        if self.uncertain:
-            raise OperationalStop("provider accounting is uncertain")
-        if self.calls >= self.max_calls:
-            raise LimitsExceeded({"role": "exit", "extra": {"exit_status": "CallLimit"}})
-        self.deadline.check()
+        self._check_stop()
         request = {
-            "model": MODEL,
+            "model": self.model,
             "input": flatten_messages(messages),
             "tools": [BASH_TOOL_RESPONSE_API],
             "reasoning": {"effort": "xhigh"},
@@ -164,68 +250,44 @@ class CountedModel:
             "include": ["reasoning.encrypted_content"],
             "service_tier": "default",
         }
-        identity = self.store.put_json(request).content_hash
-        self.journal.append("external_count_started", {"request_hash": identity})
-        try:
-            count = self.client.responses.input_tokens.count(
-                **OpenAIResponsesAdapter._count_payload(request),
-                timeout=self.deadline.bounded_timeout(120),
-            ).input_tokens
-            if type(count) is not int or count < 0:
-                raise ValueError("invalid input count")
-        except Exception as exc:
-            self.uncertain = True
-            self.journal.append("external_count_failed", provider_error_metadata(exc))
-            raise OperationalStop("input counting failed; no retry") from exc
-        admitted = self.ledger.admit(count, desired_output_ceiling=25000)
-        self.journal.append("external_count_finished", {"input_tokens": count})
-        if (
-            admitted is None or count > self.max_input_tokens
-            or count + admitted.output_ceiling > 400000
-        ):
-            raise LimitsExceeded({"role": "exit", "extra": {"exit_status": "CostOrContextLimit"}})
-        request["max_output_tokens"] = admitted.output_ceiling
-        self.deadline.check()
-        self.calls += 1
-        self.journal.append(
-            "external_dispatch_started",
-            {
-                "request_hash": self.store.put_json(request).content_hash,
-                "reservation_nanos": admitted.reserved_cost_nanos,
-                "call": self.calls,
-            },
-        )
+        count, admitted = self._admit_request(request)
         # Any failure between dispatch and durable settlement leaves billing uncertain.
-        self.uncertain = True
         try:
-            response = self.client.responses.create(
-                **request,
-                timeout=self.deadline.bounded_timeout(180),
+            try:
+                response = self.client.responses.create(
+                    **request,
+                    timeout=self.deadline.bounded_timeout(180),
+                )
+            except Exception as exc:
+                self._stop()
+                with suppress(Exception):
+                    self.journal.append("external_dispatch_uncertain", provider_error_metadata(exc))
+                raise OperationalStop(
+                    "provider transport failed; billing unknown; no retry"
+                ) from exc
+            raw = response.model_dump(mode="json")
+            response_hash = self.store.put_json(raw).content_hash
+            usage = provider_usage_evidence(response, count)
+            self.journal.append(
+                "external_response", {"response_hash": response_hash, "usage": usage}
             )
-        except Exception as exc:
-            self.uncertain = True
-            self.journal.append("external_dispatch_uncertain", provider_error_metadata(exc))
-            raise OperationalStop("provider transport failed; billing unknown; no retry") from exc
-        raw = response.model_dump(mode="json")
-        response_hash = self.store.put_json(raw).content_hash
-        usage = provider_usage_evidence(response, count)
-        self.journal.append("external_response", {"response_hash": response_hash, "usage": usage})
-        if usage["failure_kind"] is not None:
-            self.uncertain = True
-            raise OperationalStop("provider usage is missing, invalid, or disagrees with count")
-        cost = self.ledger.settle(
-            input_tokens=usage_token_value(usage, "input_tokens"),
-            cached_input_tokens=usage_token_value(usage, "cached_input_tokens"),
-            output_tokens=usage_token_value(usage, "output_tokens"),
-        )
-        self.journal.append("external_usage_settled", {"cost_nanos": cost})
-        if (
-            cost > admitted.reserved_cost_nanos
-            or response.model != MODEL
-            or response.service_tier not in (None, "default")
-        ):
-            self.uncertain = True
-            raise OperationalStop("provider identity or reservation mismatch")
+            if usage["failure_kind"] is not None:
+                raise OperationalStop("provider usage is missing, invalid, or disagrees with count")
+            cost = self.ledger.settle(
+                input_tokens=usage_token_value(usage, "input_tokens"),
+                cached_input_tokens=usage_token_value(usage, "cached_input_tokens"),
+                output_tokens=usage_token_value(usage, "output_tokens"),
+            )
+            self.journal.append("external_usage_settled", {"cost_nanos": cost})
+            if (
+                cost > admitted.reserved_cost_nanos
+                or response.model != self.model
+                or response.service_tier not in (None, "default")
+            ):
+                raise OperationalStop("provider identity or reservation mismatch")
+        except BaseException:
+            self._stop()
+            raise
         self.uncertain = False
         extra = {"cost": cost / 1e9, "timestamp": time.time()}
         try:
@@ -236,6 +298,9 @@ class CountedModel:
             )
         except FormatError as exc:
             exc.messages[0]["extra"].update(extra | {"response": raw})
+            raise
+        except BaseException:
+            self._stop()
             raise
         return raw | {"extra": extra | {"actions": actions}}
 

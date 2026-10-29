@@ -30,6 +30,12 @@ on a small set of public development tasks from start to finish. Review task
 acceptance, regressions, cost and elapsed time; use observed failures to choose the
 next fix. This is the default development loop, not a sequence of one-factor studies.
 
+The user authorized a [new mini-SWE-agent full-GPT-5.4 dev20 measurement](history/2026-10-30-mini-swe-gpt54-dev20.md):
+all twenty tasks fresh once, xhigh, four workers, 40 calls each, USD30 total.
+Implementation/preflight are in progress; no live result is claimed. The comparator
+keeps upstream prompts and isolated bash, with twenty fixed USD1.50 row allocations.
+This does not reopen prior allocations or change PatchLoop's tool interface.
+
 The [latest shared-guidance run of tasks 3, 9 and 16](history/2026-10-30-contract-guidance-3916-results.md)
 is CLOSED: pvlib1154 and pydicom1694 acceptance PASS; SQLFluff1517 FAIL; safety all
 PASS. USD2.66038 settled against USD12, with all 40 calls and 40 input counts linked,
