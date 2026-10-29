@@ -174,6 +174,8 @@ def preflight(root, digest):
                               ExecutionDeadline.from_remaining(120))
         try:
             program = f"import {row['public_module']}; import pytest\n"
+            if row["public_module"] == "astroid":
+                program += "assert astroid.parse('value = 1').body\n"
             if row["public_module"] == "sqlfluff":
                 program += ("from sqlfluff.core import FluffConfig, Linter\n"
                             "from sqlfluff.core.plugin.host import get_plugin_manager\n"

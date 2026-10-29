@@ -90,10 +90,12 @@ def provider_error_metadata(exc):
 
 
 def metadata_setup(public_module):
-    """Restore public package metadata, including silently missing entrypoints."""
+    """Restore legacy metadata where supported; never invent a build backend."""
     return (
         "import importlib, subprocess, sys\n"
-        "subprocess.run([sys.executable, 'setup.py', 'egg_info'], check=True)\n"
+        "from pathlib import Path\n"
+        "if Path('setup.py').is_file():\n"
+        "    subprocess.run([sys.executable, 'setup.py', 'egg_info'], check=True)\n"
         f"importlib.import_module({public_module!r})\n"
     )
 

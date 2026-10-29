@@ -44,8 +44,10 @@ the current user's explicit instruction does.
 
 Read-only lookup confirmed the existing source archives, public text, dependencies,
 upstream revision and local images. Native grader identity stays pinned; no image
-pull/build is allowed. Public metadata is regenerated with `setup.py egg_info`,
-including SQLFluff entrypoints/default config removed by masking the image checkout.
+pull/build is allowed. Legacy public metadata is regenerated with `setup.py egg_info`
+when that file exists; pyproject-only sources use the preinstalled environment,
+with no dependency install or invented build backend. This restores
+SQLFluff entrypoints/default config removed by masking the image checkout.
 This fixes the previously diagnosed solver-environment defect; original mini
 SQLFluff outcomes retain that limitation. The model and this environment correction,
 concurrency, input bound and row caps differ from the original mini panel.
@@ -101,8 +103,15 @@ the simulated ledger is not billing evidence. Receipt:
 Runtime/source/dependency hashes and approval receipt will be bound to a fresh
 external manifest; all generated journals/CAS remain outside the repository.
 
-Planned preparation: `C:/pt/mini54prep-20261030-v1`.
-Planned execution: `C:/pt/mini54live-20261030-v1`.
+The initial v1 preflight passed rows 1..13, then row 14 failed before any model
+call because its public checkout has no `setup.py`. The former unconditional
+metadata command was inappropriate for this pyproject-only Astroid repository.
+The helper now checks whether setup.py exists; setup-based packages still restore
+entrypoints even when a plain import would succeed. Astroid canaries also parse
+ordinary source. The first preflight and zero-provider diagnostic are preserved.
+
+Planned preparation: `C:/pt/mini54prep-20261030-v2`.
+Planned execution: `C:/pt/mini54live-20261030-v2`.
 No live result or quality benefit is claimed at this stage.
 
 ## Assessment criteria

@@ -7,6 +7,7 @@ import importlib
 import json
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -311,6 +312,7 @@ def test_metadata_setup_restores_entrypoints_before_import_even_when_import_woul
     monkeypatch.setitem(sys.modules, "importlib.metadata", None)
     run = Mock(side_effect=lambda *a, **kw: events.append("metadata"))
     monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(Path, "is_file", lambda path: path.name == "setup.py")
     exec(runtime.metadata_setup("pydicom"), {})
     assert all(call.args == ("pydicom",) for call in load.call_args_list)
     run.assert_called_once_with([sys.executable, "setup.py", "egg_info"], check=True)
@@ -321,9 +323,21 @@ def test_metadata_setup_preserves_other_import_failures(monkeypatch):
     monkeypatch.setattr(importlib, "import_module", Mock(side_effect=ImportError("dependency")))
     run = Mock()
     monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(Path, "is_file", lambda path: path.name == "setup.py")
     with pytest.raises(ImportError, match="dependency"):
         exec(runtime.metadata_setup("example"), {})
     run.assert_called_once_with([sys.executable, "setup.py", "egg_info"], check=True)
+
+
+def test_metadata_setup_imports_pyproject_only_repository_without_setup_command(monkeypatch):
+    load = Mock()
+    run = Mock()
+    monkeypatch.setattr(importlib, "import_module", load)
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(Path, "is_file", lambda path: False)
+    exec(runtime.metadata_setup("astroid"), {})
+    load.assert_called_once_with("astroid")
+    run.assert_not_called()
 
 
 @pytest.mark.parametrize("limits, lifetime", [({}, "1800"),
