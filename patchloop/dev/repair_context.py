@@ -98,7 +98,7 @@ def project(state):
         "last_failed_mutation", "last_successful_mutation", "current_public_failure",
         "visible_check_status", "mutation_readiness", "context_projection",
         "recent_attempt_result_next_question", "recent_probes", "recent_checks",
-        "latest_tool_results", "inspection_focus",
+        "latest_tool_results", "inspection_focus", "hypothesis_comparison",
     ) if key in state}
     followup = state.get("reproduction_review", {}).get("probe_followup")
     if followup is not None:

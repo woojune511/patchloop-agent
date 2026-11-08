@@ -364,6 +364,8 @@ class ProbeDependencyIdentity(StrictModel):
 
 
 class RunManifest(StrictModel):
+    hypothesis_policy: Literal["none", "independent-pair-v1"] = Field(
+        default="none", exclude_if=lambda value: value == "none")
     history_search_policy: Literal["none", "public-v1"] = Field(
         default="none", exclude_if=lambda value: value == "none",
     )

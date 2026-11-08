@@ -16,6 +16,7 @@ from patchloop.dev import (
     cost,
     dependency_sources,
     history_search,
+    hypothesis_pair,
     probe_cases,
     probe_comparison,
     segments,
@@ -39,7 +40,15 @@ ANNOTATION_OPTIONAL_TOOLS = MUTATION_TOOLS | frozenset({"stop_task", "observe_or
 def dev_tool_surface_hash(
     *, planning_policy: str = "none", probe_policy: str = "none", probe_recheck: str = "none",
     agent_policy: str = "current", history_search_policy: history_search.Policy = "none",
+    hypothesis_policy: hypothesis_pair.Policy = "none",
 ) -> str:
+    if hypothesis_policy != "none":
+        if hypothesis_policy != hypothesis_pair.POLICY:
+            raise ValueError("unknown hypothesis policy")
+        return sha256_json({"base_tool_surface_hash": dev_tool_surface_hash(
+            planning_policy=planning_policy, probe_policy=probe_policy, probe_recheck=probe_recheck,
+            agent_policy=agent_policy, history_search_policy=history_search_policy),
+            "hypothesis_pair": hypothesis_pair.contract()})
     if history_search_policy != "none":
         if history_search_policy != history_search.POLICY:
             raise ValueError("unknown history search policy")
@@ -521,6 +530,8 @@ class DevToolResult(StrictModel):
 
 
 class RunRequest(StrictModel):
+    hypothesis_policy: hypothesis_pair.Policy = Field(
+        default="none", exclude_if=lambda value: value == "none")
     provider: Literal["mock", "openai"]
     task: Path
     model: str
@@ -585,6 +596,13 @@ class RunRequest(StrictModel):
 
     @model_validator(mode="after")
     def provider_options_match(self) -> RunRequest:
+        if self.hypothesis_policy != "none" and (
+            not isinstance(self, DevRunRequest) or self.context_policy != segments.POLICY
+            or self.agent_policy != "current" or not self.enable_probes
+            or self.verification_policy != "public-checks-v1" or self.probe_policy != "none"
+        ):
+            raise ValueError("independent-pair-v1 requires dev, segmented-v1, current, "
+                             "public-checks-v1 and enabled probes with --probe-policy none")
         if self.history_search_policy != "none" and (
             self.context_policy != segments.POLICY or self.agent_policy != "current"
         ):
@@ -670,6 +688,8 @@ class DevRunRequest(RunRequest):
 
 
 class RunEnvelope(StrictModel):
+    hypothesis_policy: hypothesis_pair.Policy = Field(
+        default="none", exclude_if=lambda value: value == "none")
     official: Literal[False] = False
     runtime_id: Literal["dev-head"] = "dev-head"
     run_id: str = Field(pattern=r"^run_dev_[a-zA-Z0-9_-]+$")
@@ -763,6 +783,12 @@ class RunEnvelope(StrictModel):
 
     @model_validator(mode="after")
     def provider_boundary_is_exact(self) -> RunEnvelope:
+        if self.hypothesis_policy != "none" and (
+            self.context_policy != segments.POLICY or self.agent_policy != "current"
+            or not self.probe_image_digest or self.verification_policy != "public-checks-v1"
+            or self.probe_policy != "none"
+        ):
+            raise ValueError("invalid pre-edit hypothesis envelope")
         if self.history_search_policy != "none" and (
             self.context_policy != segments.POLICY or self.agent_policy != "current"
         ):

@@ -64,7 +64,7 @@ _PRESERVED = (
     "remaining_budget", "action_horizon", "current_diff", "visible_check_status",
     "remaining_visible_check_ids", "current_public_failure", "pending_recheck",
     "reproduction_review", "working_notes", "working_plan", "protocol_correction",
-    "latest_tool_results_delivery", "segment_handoff",
+    "latest_tool_results_delivery", "segment_handoff", "hypothesis_comparison",
 )
 _RESULT_FIELDS = (
     "action_id", "input_hash", "tool", "status", "error_code", "message",

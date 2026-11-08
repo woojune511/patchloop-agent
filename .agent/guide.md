@@ -208,11 +208,10 @@ CLI defaults are defined by `DevRunRequest` and differ from the selected baselin
 in current status. The reviewed full GPT-5.4 snapshot requires segmented-v1 and its
 counted input bound. Reading diagnostics never authorizes live work or changes defaults.
 
-Optional details: [native context](plans/native-context-window.md),
-[planning](planning-experiment.md), [probe cases](probe-cases.md),
-[recheck](probe-recheck.md), [dependencies](prepared-probe-dependencies.md),
-[selected tests](selected-tests.md), and [current panel](current-dev20.md).
-Closed investigations remain in [history](../docs/history/README.md).
+See [context](plans/native-context-window.md), [planning](planning-experiment.md),
+[probes](probe-cases.md), [recheck](probe-recheck.md), [dependencies](prepared-probe-dependencies.md),
+[tests](selected-tests.md), [panel](current-dev20.md), and the opt-in
+[pre-edit pair](../docs/history/2026-11-09-pre-edit-hypotheses.md).
 
 Public [repair and repair-verify](../examples/repair/README.md) return public evidence,
 acceptance `NOT_RUN`. Verification compares unchanged submitted tests without a model.

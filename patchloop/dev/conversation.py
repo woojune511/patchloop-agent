@@ -73,7 +73,7 @@ SEGMENT_RULES = replace(WINDOW_RULES, mutable_fields=WINDOW_RULES.mutable_fields
     "last_successful_mutation", "last_failed_mutation", "recent_checks", "recent_probes",
     "latest_tool_results", "public_execution_summary", "repair_recheck", "probe_recheck",
     "verification_phase", "diagnosis_stage", "repair_stage", "repair_intent", "completion_stage",
-    "inspection_focus",
+    "inspection_focus", "hypothesis_comparison",
 })
 
 

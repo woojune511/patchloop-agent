@@ -482,6 +482,7 @@ class EvaluationEngine:
             "runtime_content_hash": runtime_content_hash(),
             "tool_surface_hash": dev_tool_surface_hash(
                 history_search_policy=manifest.history_search_policy,
+                hypothesis_policy=manifest.hypothesis_policy,
                 agent_policy=manifest.agent_policy,
                 planning_policy=manifest.planning_policy, probe_policy=manifest.probe_policy,
                 probe_recheck=manifest.probe_recheck,

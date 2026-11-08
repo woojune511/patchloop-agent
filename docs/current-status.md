@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-10-30. Runtime source owns behavior. Historical reports are evidence,
+Updated: 2026-11-09. Runtime source owns behavior. Historical reports are evidence,
 not an active queue.
 
 ## Product and working baseline
@@ -75,10 +75,11 @@ helper API error and repeated observations. The other failure returns and missin
 trailing/minimum guard remain in source; the prior dynamic counterexamples were
 not rerun on this distinct patch. Exact private failure remains unknown.
 
-Next inspect how existing verification selects a different affected return or
-option boundary and reuses an adequate observation. More probes, another generic
-prompt expansion or a new completion gate is not justified by this result alone.
-No automatic paid repeat is pending; the guidance remains an unproven instruction.
+The [pre-edit hypothesis experiment](history/2026-11-09-pre-edit-hypotheses.md)
+keeps one editor and optionally compares two blind diagnoses against a public
+observation within the same budget. The serial policy remains the default.
+Whether a distinguishing observation changes an independently accepted repair
+is unresolved; no paid repeat is pending.
 
 Keep [advisory test-selection feedback and batched source tracking](history/2026-10-30-test-execution-visibility-and-latency.md).
 The [earlier 3/13/18 run](history/2026-10-30-integrated-selection-results.md) observed
