@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-11-09. Runtime source owns behavior. Historical reports are evidence,
+Updated: 2026-11-10. Runtime source owns behavior. Historical reports are evidence,
 not an active queue.
 
 ## Product and working baseline
@@ -75,12 +75,11 @@ helper API error and repeated observations. The other failure returns and missin
 trailing/minimum guard remain in source; the prior dynamic counterexamples were
 not rerun on this distinct patch. Exact private failure remains unknown.
 
-The [pre-edit hypothesis comparison](history/2026-11-09-hypothesis-pair-results.md)
-is CLOSED: SQLFluff failed and pydicom passed in both arms; safety all PASS.
-Neither editor requested the pair (8 and 3 eligible turns). Both SQLFluff patches
-fixed whitespace-gap crashes but accepted a prefix below the delimiter minimum.
-Keep the serial default. Quality of independent diagnoses remains unmeasured.
-USD4.8425315 settled; no repeat is pending.
+Keep result-or-size. In the [SQLFluff-1733 context comparison](history/2026-11-10-sqlfluff-context-policies.md),
+append submitted two failed patches and the four segmented/size-only runs ended
+unsubmitted. All six missed the exact public output. Keep the serial default
+after the [pre-edit hypothesis comparison](history/2026-11-09-hypothesis-pair-results.md):
+neither editor requested the pair.
 
 Keep [advisory test-selection feedback and batched source tracking](history/2026-10-30-test-execution-visibility-and-latency.md).
 The [earlier 3/13/18 run](history/2026-10-30-integrated-selection-results.md) observed
