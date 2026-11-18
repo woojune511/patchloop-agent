@@ -39,16 +39,22 @@ accepted 10/20 for USD11.7967235. Resource/interface conditions differed; these 
 historical descriptive results, not measurements of the new entry point or causal
 proof that one architecture is better.
 
-The immediate goal is a usable minimal baseline with traceable failures. No extra
-planner, memory, context policy or submission gate is selected. Future live runs
-should identify recurring important failures and measure correctness, regressions,
-cost and elapsed time. Local/mock validation is recorded in the transition record;
-no new model-quality result exists.
+The [first two-task baseline](history/2026-11-19-mini-small.md) submitted both
+pydicom-1139 and SQLFluff-1517; both received native FAIL, for USD0.867279 total.
+Both reproduced the issue and passed selected public tests. A separate public
+probe found that the SQLFluff patch bypassed an existing minimum-delimiter condition;
+the pydicom failure remains unexplained. These selected failures do not estimate
+overall accuracy. No extra planner, memory, context policy or submission gate is selected.
+
+The next question is whether inspecting conditions in changed branches and testing
+one discriminating counterexample improves correctness. This is a candidate for
+investigation, not an adopted mechanism. Local/mock validation remains in the
+transition record; the two-task record separates autonomous results from operator probes.
 
 ## Execution boundaries
 
-All earlier paid allocations are closed. This direction change authorizes no paid
-model invocation. Live work requires an exact task/model/credential/repeat/cap scope.
+All paid allocations, including the two-task USD3 scope, are closed. Unspent budget
+does not authorize further calls. Live work needs an exact task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 

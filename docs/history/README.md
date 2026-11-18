@@ -1,10 +1,8 @@
 # History
 
-- [mini restart](2026-11-19-mini-swe-start.md)
-
-- [Runtime usability](2026-10-29-runtime-usability-followup.md)
-
-- [October daily investigations](2026-10/README.md)
+- [mini](2026-11-19-mini-swe-start.md), [2 tasks](2026-11-19-mini-small.md)
+- [Runtime](2026-10-29-runtime-usability-followup.md)
+- [October](2026-10/README.md)
 - [Requests](2026-10-23-requests.md), [CVE](2026-10-23-security.md)
 - [Retry](2026-10-23-repro-recovery.md), [live](2026-10-23-repro-live.md), [oracles](2026-10-23-oracles.md), [pilot](2026-10-23-oracle-live.md), [audit](2026-10-23-request.md)
 - [Case](2026-10-22-original-case-live-results.md), [Finish](2026-10-22-finish-reproduction-results.md), [Help](2026-10-22-helper-path-results.md)
