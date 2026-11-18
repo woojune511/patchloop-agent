@@ -1,6 +1,8 @@
 # History
 
-- [Runtime usability and local overhead](2026-10-29-runtime-usability-followup.md)
+- [mini restart](2026-11-19-mini-swe-start.md)
+
+- [Runtime usability](2026-10-29-runtime-usability-followup.md)
 
 - [October daily investigations](2026-10/README.md)
 - [Requests](2026-10-23-requests.md), [CVE](2026-10-23-security.md)

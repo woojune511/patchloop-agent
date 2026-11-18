@@ -313,7 +313,7 @@ def preflight(root, digest):
     return receipt
 
 
-def assess_patch(root, row, patch):
+def assess_patch(root, row, patch, *, native_python=None):
     """Fresh host checkout for static policy, then unchanged isolated native grader."""
     source = Path(row["prepared_source"])
     public = load_public_task(row["task"])
@@ -350,7 +350,7 @@ def assess_patch(root, row, patch):
     with (root / "native.log").open("xb") as log:
         code = subprocess.run(
             [
-                str(portfolio_dev20.NATIVE_PYTHON),
+                str(native_python or portfolio_dev20.NATIVE_PYTHON),
                 "-X",
                 "utf8",
                 "-m",

@@ -15,6 +15,11 @@ repairs, verifies them, and submits reliably within bounded resources. Improve i
 through a fast, mutable `dev-head` loop. The agent is the product; task loading,
 recovery, sandboxing, and private evaluation are supporting layers.
 
+The current starting point is the pinned mini-SWE-agent loop and bash interface.
+Keep its solving policy minimal; reuse isolation, accounting, journals and independent
+evaluation outside the loop. The older registered-tool runtime remains available
+for its existing commands and evidence, but is not the default improvement baseline.
+
 Start from observed agent failures and the mechanisms that cause them. Choose
 important questions about task correctness and reliability, then use evidence to
 decide which intervention is needed and whether it helps. Understanding a failure
@@ -45,11 +50,15 @@ its use.
 
 1. Never project private specs, hidden tests, reference patches, or evaluator
    details into agent context.
-2. Expose only registered reads, searches, mutations, visible checks, and finish;
-   never provide unrestricted shell access to the coding agent.
+2. Allow general bash commands only inside a disposable public-task container.
+   Do not expose host mounts, Docker sockets, credentials or private evaluator data.
+   Enforce network isolation and bounded execution resources outside the agent loop.
+   Existing registered-tool commands retain their own tool contracts.
 3. Keep generated state outside the repository in append-only, hash-chained
    `dev-run-v1` JSONL.
 4. Preserve `action_id + input_hash` idempotency for mutation and check recovery.
+   Mini runs are fresh-only: journal each bash dispatch and never automatically
+   replay an interrupted or uncertain action.
 5. Live OpenAI work requires an exact `dev-train` task, model, credential file,
    repeat count, and positive invocation-wide cap.
 6. Count cost immediately before dispatch, use zero SDK retries, and stop all

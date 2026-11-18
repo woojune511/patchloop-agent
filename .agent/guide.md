@@ -8,6 +8,11 @@ Source/tests own behavior. Read relevant sections only.
 Apply fixes together and run full tasks; isolate only unresolved design decisions.
 Keep evidence in history and active decisions in current status.
 
+## Active mini-SWE starting point
+
+Use [mini-SWE](mini-swe.md) and `diagnostics/mini_swe.py` for new baseline work.
+The remaining guide describes the retained registered-tool `dev`/`repair` commands.
+
 ## Source map
 
 | Concern | Current source |
@@ -37,7 +42,8 @@ Preserve exact-envelope runtime identity.
 Only mutable `dev-head` runs, always `official=false`.
 Gates: `needs_mutation`, `needs_visible_checks`, `ready_to_submit`, and, under
 `reproduction-gated-v1`, opt-in `needs_original_reproduction`.
-Gates and resource horizons expose registered tools, never unrestricted shell.
+In the registered-tool runtime, gates and resource horizons expose registered tools.
+The mini runtime uses general bash inside its isolated public container.
 
 `TextReplacementIntent` preserves explicit/absent fields, legacy annotations,
 cross-field validation and exact anchor/scope admission.
@@ -171,7 +177,7 @@ credential file, repeat count, and positive invocation-wide cap.
 Admission rejects missing hidden checks before execution; calibrate coverage separately.
 Runtime/lock inputs and the selected task package must be tracked and HEAD-clean. Keep credentials out
 of repository/evaluator subprocess environments. Inspect existing local images;
-never start Docker Desktop or pull/build images automatically.
+never pull/build evaluator images automatically.
 
 Count actual input immediately before dispatch; reserve conservative reviewed cost.
 Admission may reduce output. Opt-in `completion-minimum-v1` requires segmented-v1:
@@ -203,10 +209,6 @@ Original-input pilot packages use exit 2 for setup, collection or incomplete-ora
 execution, distinct from exit 1 for a completed wrong-answer result.
 
 ## Defaults and optional diagnostics
-
-CLI defaults are defined by `DevRunRequest` and differ from the selected baseline
-in current status. The reviewed full GPT-5.4 snapshot requires segmented-v1 and its
-counted input bound. Reading diagnostics never authorizes live work or changes defaults.
 
 See [context](plans/native-context-window.md), [planning](planning-experiment.md),
 [probes](probe-cases.md), [recheck](probe-recheck.md), [dependencies](prepared-probe-dependencies.md),

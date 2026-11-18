@@ -1,0 +1,83 @@
+# mini-SWE development starting point
+
+The user selected mini-SWE-agent with free bash inside an isolated public container
+on 2026-11-19. `diagnostics/mini_swe.py` is the active single-task entry point.
+The old registered-tool runtime and historical comparator commands remain separate.
+
+## Solving behavior
+
+Use upstream v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
+Keep DefaultAgent, SWE-bench system/instance prompts, Responses action parser and
+observation/error templates unchanged. Context is a linear history; there is no
+PatchLoop plan, managed memory, edit-count limit, observed-anchor gate, mandatory
+public-check gate or forced submission. Upstream still requests source-only patches
+and recommends reproduction and testing.
+
+The first baseline keeps the already measured upstream revision. Upgrading it is
+a separate configuration change, not an implicit part of restarting development.
+This is a repository development entry point, not a new packaged CLI command.
+
+## Explicit execution request
+
+Run from the repository:
+
+```powershell
+uv run --locked python -m diagnostics.mini_swe --request C:/pt/<fresh-request>.json
+```
+
+The JSON fields are defined by `MiniRequest`. Paths are explicit; no historical
+manifest, allocation or machine-specific path is automatically selected.
+
+- `provider`: `mock` or `openai`.
+- `task`: a checked-in `tasks/dev-train/.../public.yaml`.
+- `upstream`: an external preparation directory containing a clean pinned checkout
+  at `upstream/` and support packages at `python-libs/`. Existing preparation can be
+  reused read-only. Required support packages include Jinja2, MarkupSafe,
+  python-dotenv and platformdirs; the locked PatchLoop environment supplies the rest.
+- `prepared_source`: an existing audited `prepared-source.json` matching the public
+  task repository/base.
+- `native_row`: an operator-only single-row SWE-bench JSON; repository, base and
+  public issue must match. Its pinned image must already exist locally.
+- `native_python`: the existing pinned native SWE-bench interpreter. The unchanged
+  native identity check verifies its upstream revision.
+- `public_module`: import name used for public environment readiness.
+- `state_root`: a fresh external directory, separate from all inputs.
+- `model`: exact supported GPT-5.4 or GPT-5.4-mini snapshot; reasoning remains xhigh
+  and the desired response ceiling remains 25,000 tokens.
+- `repeat`: 1. `max_model_calls`: 40, `max_actions`: 100, `solver_seconds`: 1470
+  by default. These are resource limits, not a live allocation.
+
+Live execution additionally requires `env_file` and a positive `max_cost_usd`.
+The cap covers the one invocation/attempt. Runtime and task inputs must be committed
+and clean. User authorization must establish this exact scope; a request file does
+not itself constitute approval. No past approval is consulted.
+
+Mock requests instead require `mock_commands`, a list of predetermined bash strings,
+and reject credentials/paid caps. They use the real upstream loop and real isolated
+Docker environment, then the native evaluator. They make no provider calls and
+provide integration evidence only; the result labels the candidate `scripted_mock`.
+
+## Boundary and results
+
+The operator creates a fresh public source archive with synthetic one-commit Git
+history and no remotes. No host directory or Docker socket is mounted. Networking
+is disabled; root is read-only; `/testbed` and `/tmp` are bounded writable tmpfs.
+Capabilities are dropped, privilege gain is disabled, and CPU/memory/PIDs/time are
+bounded. Agent command output is drained with bounded buffers and a 1 MB result limit;
+overflow or uncertain pipe cleanup stops the run rather than accepting a partial
+submission. The environment is checked before the first model call.
+
+API keys remain in the host model client. Actual input is counted before generation,
+cost is reserved and settled, SDK retries are zero, and uncertainty stops execution.
+Journals use external hash-chained `dev-run-v1` events. Each bash action records
+`action_id + input_hash`; no resume or automatic uncertain-action replay is offered.
+Existing state directories are rejected.
+
+Only an explicit nonempty agent submission is graded. Call/time limits do not
+trigger host-side patch capture. Destroy the solver container before static patch
+scope checks and isolated native grading. The evaluator uses a separate immutable
+copy of its input row and cannot feed results back into the solver.
+
+`result.json` separates native acceptance, scope, submission, cleanup, billing,
+model calls and scripted calls. Registered-tool safety remains `NOT_RUN`; container
+inspection is separate evidence. All results are `official=false`, claim-ineligible.

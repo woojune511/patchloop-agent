@@ -10,8 +10,9 @@
 
 [![PatchLoop saved repair walkthrough](docs/showcase/preview.png)](https://woojune511.github.io/patchloop-agent/)
 
-PatchLoop explores source, edits code, and returns a patch with check results.
-Its runtime manages context, budget, interruption recovery, and isolated evaluation.
+New development starts from **mini-SWE-agent with isolated bash**; see the
+[execution contract](.agent/mini-swe.md) and [current status](docs/current-status.md).
+Saved examples and registered-tool commands below describe earlier implementations.
 
 ## A real repair, with the original evidence
 
@@ -44,8 +45,7 @@ flowchart LR
     patch --> evaluator[dev: isolated evaluation]
 ```
 
-The model chooses bounded tools. Private tests and reference patches stay outside
-its context. Public checks alone do not establish task acceptance.
+Private evaluation stays outside the solver; public checks do not prove acceptance.
 
 | Engineering decision | Problem it addresses | Tradeoff / implementation |
 | --- | --- | --- |
@@ -114,6 +114,7 @@ evidence. See [public repair](examples/repair/README.md) for patch delivery and
 
 ## Read the code
 
+- [mini runtime](diagnostics/mini_swe.py) and [adapters](diagnostics/mini_swe_runtime.py)
 - [Agent loop](patchloop/dev/runner.py), [model context](patchloop/dev/model_state.py), and [tools](patchloop/dev/tools.py)
 - [Public repair](patchloop/repair.py) and [before/after test comparison](patchloop/repair_verification.py)
 - [Runtime and recovery tests](tests/) · [Documentation index](docs/README.md)

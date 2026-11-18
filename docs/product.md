@@ -35,6 +35,29 @@ A useful local fix does not need to become a general method claim.
 
 ## Runtime architecture
 
+New agent development starts from the pinned mini-SWE-agent DefaultAgent and its
+bash interface. `diagnostics/mini_swe.py` runs one explicit development task with
+upstream prompts, linear history and agent-controlled submission. Isolation,
+accounting, journals and independent evaluation sit outside the solving loop.
+See the [mini execution contract](../.agent/mini-swe.md).
+
+The agent can compose general commands inside a disposable public-source container.
+No host mount, Docker socket, provider credential or private evaluator input is
+available there. Network access is disabled and execution resources are bounded.
+Only an explicit submitted patch is graded, after destroying the solver container;
+call/time limits do not trigger host-side patch capture.
+
+This starting point has no PatchLoop planning, managed memory, edit-count limit,
+observed-anchor admission or mandatory public-check submission gate. A simple loop
+does not itself establish better repair accuracy. Improvements must follow observed
+failures and be assessed against this baseline.
+
+## Retained registered-tool runtime
+
+The following architecture and contracts describe the existing `dev`/`repair`
+commands. They remain usable for earlier examples and recovery; they are not
+requirements to import into the mini loop.
+
 ```text
 public task + source
         |
@@ -108,7 +131,7 @@ and the [evidence map](evidence.md) for the limits of each result.
 
 ## Context, evidence, and recovery
 
-Current working state includes the public task, candidate/check identities, remaining
+The registered-tool working state includes the public task, candidate/check identities, remaining
 resources, observed source, and bounded run-local notes. Model-authored findings,
 plans, and concerns remain interpretations; their presence does not establish
 correctness or semantic coverage. After a change, previous observations and check
@@ -138,7 +161,7 @@ specifications, hidden tests, reference patches, and evaluator details stay outs
 the agent's context and tool surface. Isolated evaluation occurs after submission;
 its acceptance result and safety state remain separate evidence.
 
-Current scope includes source inspection, constrained repair, registered checks,
+The registered-tool scope includes source inspection, constrained repair, registered checks,
 optional public diagnostics, resource enforcement, exact-envelope resume, action
 recovery, and isolated evaluation. Cross-run memory, validation/held-out tuning,
 and claim execution are disabled. Historical Rapid executables and their
@@ -147,7 +170,7 @@ candidate/qualification workflows are absent from the active runtime.
 Live work requires an exact `dev-train` task, model, credential file, repeat count,
 and positive invocation-wide cap. Count immediately before dispatch, use zero SDK
 retries, and stop repetitions on count, transport, or billing uncertainty. Docker
-startup and image pull/build are never automatic. See [operations](operations.md)
+image pull/build are never automatic. See [operations](operations.md)
 for execution procedures and [evidence](evidence.md) for interpreting results.
 
 Keep implemented, locally tested, live-executed, and claim-producing evidence

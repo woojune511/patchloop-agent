@@ -1,0 +1,239 @@
+"""Minimal solving flow, bounded execution, and post-solver evaluation boundaries."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+from pydantic import ValidationError
+
+from diagnostics import mini_swe as mini
+from patchloop.deadline import ExecutionDeadline
+from patchloop.dev.state import DevJournal
+from patchloop.runtime import repository_root
+from patchloop.task_loader import load_public_task
+
+
+def request(tmp_path, **overrides):
+    return mini.MiniRequest(
+        **({
+            "provider": "mock",
+            "task": repository_root() / "tasks/dev-train/current-dev20/1/public.yaml",
+            "upstream": tmp_path / "upstream",
+            "prepared_source": tmp_path / "prepared-source.json",
+            "native_row": tmp_path / "native.json",
+            "native_python": tmp_path / "python",
+            "public_module": "marshmallow",
+            "state_root": tmp_path / "run",
+            "model": mini.FULL_MODEL,
+            "mock_commands": ["true"],
+        } | overrides)
+    )
+
+
+@pytest.mark.parametrize("overrides", [
+    {"provider": "openai", "mock_commands": None},
+    {"provider": "openai", "env_file": "key", "max_cost_usd": "1"},
+    {"max_cost_usd": "0"},
+    {"max_cost_usd": "NaN"},
+    {"env_file": "key"},
+    {"repeat": 2},
+    {"max_model_calls": 0},
+])
+def test_scope_cannot_inherit_a_paid_allocation_or_mix_scripts_and_live(tmp_path, overrides):
+    with pytest.raises(ValidationError):
+        request(tmp_path, **overrides)
+
+
+@pytest.fixture
+def scenario(tmp_path, monkeypatch):
+    req = request(tmp_path)
+    req.state_root.mkdir()
+    events = []
+    state = SimpleNamespace(terminal="Submitted", patch="public patch", cleanup_fails=False,
+                            agent_fails=False, billing_unknown=False)
+
+    class Environment:
+        actions = 1
+
+        def __init__(self, row, root, deadline, **limits):
+            events.append("create")
+            self.closed = False
+
+        def cleanup(self):
+            if state.cleanup_fails:
+                raise mini.OperationalStop("cleanup unknown")
+            if not self.closed:
+                events.append("cleanup")
+                self.closed = True
+
+    class Agent:
+        def __init__(self, model, env, **config):
+            self.model = model
+            assert config == {"system_template": "UPSTREAM"}
+
+        def run(self, text):
+            events.append("solve")
+            assert text == "PUBLIC ISSUE"
+            self.model.calls += 1
+            self.model.uncertain = state.billing_unknown
+            if state.agent_fails:
+                raise mini.OperationalStop("unknown action result")
+            return {"exit_status": state.terminal, "submission": state.patch}
+
+        def serialize(self):
+            return {"messages": [{"role": "user", "content": "PUBLIC ISSUE"}]}
+
+    def assess(root, row, patch, *, native_python):
+        assert events[-1] == "cleanup"
+        assert patch.read_text() == state.patch and native_python == req.native_python
+        events.append("evaluate")
+        return {"native": "PASS", "scope": "PASS"}
+
+    monkeypatch.setattr(mini, "BashEnvironment", Environment)
+    monkeypatch.setattr(mini, "check_environment", lambda *args: events.append("isolation"))
+    monkeypatch.setattr(mini.baseline, "assess_patch", assess)
+
+    def execute():
+        return mini.solve(req, Agent, {"model": {}, "agent": {"system_template": "UPSTREAM"}},
+                          {"instance_id": "example"}, "PUBLIC ISSUE")
+
+    return state, events, req, execute
+
+
+def test_submitted_patch_is_evaluated_only_after_solver_cleanup(scenario):
+    _, events, req, execute = scenario
+    result = execute()
+    assert events == ["create", "isolation", "solve", "cleanup", "evaluate"]
+    assert result["native"] == "PASS" and result["candidate_origin"] == "scripted_mock"
+    assert result["model_calls"] == result["cost_nanos"] == 0
+    assert result["scripted_calls"] == 1 and not result["stop"]
+    assert result["registered_safety"] == "NOT_RUN"
+    journal = DevJournal(req.state_root, "run_dev_mini").events()
+    assert [e["event_type"] for e in journal] == ["mini_evaluation_started", "mini_finished"]
+    assert all(e["schema_version"] == "dev-run-v1" and not e["official"] for e in journal)
+
+
+@pytest.mark.parametrize("terminal", ["LimitsExceeded", "ScriptExhausted", "TimeExceeded"])
+def test_limits_do_not_capture_an_unsubmitted_candidate(scenario, terminal):
+    state, events, req, execute = scenario
+    state.terminal = terminal
+    result = execute()
+    assert not result["submitted"] and result["native"] == "NOT_RUN"
+    assert "evaluate" not in events and not (req.state_root / "submitted.patch").exists()
+    assert not result["stop"]
+
+
+@pytest.mark.parametrize("failure", ["cleanup_fails", "agent_fails", "billing_unknown"])
+def test_uncertainty_stops_without_evaluation_or_reexecution(scenario, failure):
+    state, events, req, execute = scenario
+    setattr(state, failure, True)
+    result = execute()
+    assert result["stop"] and result["native"] == "NOT_RUN"
+    assert "evaluate" not in events and events.count("solve") == 1
+    assert (req.state_root / "trajectory.json").exists()
+
+
+def test_environment_failure_never_reaches_the_model(scenario, monkeypatch):
+    _, events, _, execute = scenario
+    monkeypatch.setattr(mini, "check_environment",
+                        Mock(side_effect=mini.OperationalStop("isolation drift")))
+    result = execute()
+    assert result["stop"] and "solve" not in events
+    assert events == ["create", "cleanup"]
+
+
+@pytest.fixture
+def shell(tmp_path, monkeypatch):
+    env = object.__new__(mini.BashEnvironment)
+    env.name, env.env = "owned-container", {"PATH": "/public/bin"}
+    env.deadline = ExecutionDeadline.from_remaining(60)
+    env.cleanup = Mock()
+    outcome = SimpleNamespace(timed_out=False, cleanup_failed=False, truncated=False,
+                              exit_code=0, stdout="ok\n", stderr="")
+    capture = Mock(return_value=outcome)
+    monkeypatch.setattr(mini, "capture_process", capture)
+    monkeypatch.setenv("OPENAI_API_KEY", "HOST_SECRET")
+    return env, outcome, capture
+
+
+def test_shell_stays_in_container_and_success_keeps_it_alive(shell):
+    env, _, capture = shell
+    script = "python -c 'print(1)' && git diff"
+    assert env.operator_command(script).stdout == b"ok\n"
+    args = capture.call_args.args[0]
+    assert args[:4] == ["docker", "exec", "-w", "/testbed"]
+    assert args[-3:] == ["bash", "-c", script] and "owned-container" in args
+    assert "OPENAI_API_KEY" not in capture.call_args.kwargs["env"]
+    assert capture.call_args.kwargs["output_limit_bytes"] == 1_000_000
+    env.cleanup.assert_not_called()
+
+
+@pytest.mark.parametrize("flag", ["timed_out", "truncated", "cleanup_failed"])
+def test_output_or_execution_uncertainty_destroys_container(shell, flag):
+    env, outcome, _ = shell
+    setattr(outcome, flag, True)
+    with pytest.raises(mini.OperationalStop):
+        env.operator_command("anything")
+    env.cleanup.assert_called_once()
+
+
+def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
+    env, outcome, capture = shell
+    outcome.exit_code = 1
+    with pytest.raises(subprocess.CalledProcessError):
+        env.operator_command("pytest")
+    capture.assert_called_once()
+    env.cleanup.assert_not_called()
+
+
+def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(tmp_path, monkeypatch):
+    req = request(tmp_path)
+    public = load_public_task(req.task)
+    config = req.upstream / "upstream/src/minisweagent/config/benchmarks/swebench.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text(
+        "agent:\n  system_template: UPSTREAM\n  instance_template: '{{task}}'\nmodel: {}\n",
+        encoding="utf-8",
+    )
+    native = [{"repo": "marshmallow-code/marshmallow", "base_commit": public.repository.base_commit,
+               "instance_id": "marshmallow-code__marshmallow-1343",
+               "problem_statement": public.issue.description,
+               "image": "example@sha256:" + "a" * 64, "test_patch": "PRIVATE_SENTINEL"}]
+    req.native_row.write_text(json.dumps(native), encoding="utf-8")
+    monkeypatch.setattr(mini, "load_upstream", lambda path: "UPSTREAM_AGENT")
+    monkeypatch.setattr(mini, "load_source",
+                        lambda *args, **kwargs: (SimpleNamespace(git_commit="base"), tmp_path))
+    monkeypatch.setattr(mini, "admission_hash", lambda path: "source-hash")
+    monkeypatch.setattr(mini.portfolio_dev20, "native_identity", lambda path: {"grader": "pinned"})
+
+    def run_command(args, **kwargs):
+        if args[:3] == ["docker", "image", "inspect"]:
+            return SimpleNamespace(stdout=json.dumps([{"Config": {}, "Id": "sha256:pinned"}]))
+        assert "archive" in args
+        Path(args[args.index("--output") + 1]).write_bytes(b"PUBLIC ARCHIVE")
+        return SimpleNamespace(stdout=b"")
+
+    monkeypatch.setattr(mini, "command", run_command)
+    Agent, config, row, text = mini.prepare(req)
+    assert Agent == "UPSTREAM_AGENT" and config["agent"]["system_template"] == "UPSTREAM"
+    assert public.issue.description in text and "PRIVATE_SENTINEL" not in text
+    assert "PRIVATE_SENTINEL" not in json.dumps(config)
+    assert Path(row["native_row"]).parent == req.state_root / "evaluation"
+    assert Path(row["native_row"]).read_bytes() == req.native_row.read_bytes()
+    assert row["image"] == "sha256:pinned"
+    with pytest.raises(ValueError, match="fresh state root"):
+        mini.prepare(req)
+
+
+def test_repository_state_root_is_rejected_before_any_container_or_provider(tmp_path, monkeypatch):
+    req = request(tmp_path, state_root=repository_root() / "generated")
+    upstream = Mock()
+    monkeypatch.setattr(mini, "load_upstream", upstream)
+    with pytest.raises(ValueError, match="external"):
+        mini.prepare(req)
+    upstream.assert_not_called()

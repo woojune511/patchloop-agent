@@ -4,6 +4,16 @@ See [status](current-status.md) for baseline/questions, [guide](../.agent/guide.
 for contracts and [history](history/README.md) for past evidence. Historical approvals
 do not authorize current runs.
 
+## Active mini-SWE baseline
+
+Use the [explicit request contract](../.agent/mini-swe.md):
+
+```powershell
+uv run --locked python -m diagnostics.mini_swe --request C:/pt/<request>.json
+```
+
+One fresh attempt per invocation. The sections below describe retained registered-tool commands.
+
 ## State and temporary workspaces
 
 All generated state belongs outside the repository. Use short Windows paths:
@@ -12,10 +22,8 @@ All generated state belongs outside the repository. Use short Windows paths:
 - `C:\pt\validation\<unique-name>.xml`: retained reports outside test scratch.
 - `C:\patchloop-state`: durable runs, artifacts and managed workspaces.
 
-After tests and children exit, retain reports and recycle only that exact temporary
-directory. Preserve failed-test scratch until diagnosis ends. Never sweep parents,
-empty the Recycle Bin automatically or infer disposability from names. Preserve all
-existing run, preparation, analysis and experiment bytes.
+Retain reports and existing evidence. Recycle only the exact temporary directory
+after its processes exit and diagnosis ends; never sweep parent directories.
 
 ## Local verification
 
@@ -232,7 +240,7 @@ sandbox limits; the model cannot supply command flags. See the
 and remain optional: they supply no required-check credit. Missing nodes,
 collection errors and incomplete execution do not establish behavior correctness.
 
-Registered tools never expose unrestricted shell. `finish_task` needs a non-empty
+The registered-tool runtime exposes no general shell. `finish_task` needs a non-empty
 tracked diff, no untracked files, all required checks passing on that diff, and an
 assessment (1–1,500 characters) connecting evidence to requirements and remaining
 gaps. Resolve material gaps when feasible; edits require fresh checks. Regression

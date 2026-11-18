@@ -86,7 +86,7 @@ def native_env():
     return {**env, 'PYTHON_DOTENV_DISABLED': '1', 'PYTHONUTF8': '1'}
 
 
-def native_identity():
+def native_identity(native_python=None):
     script = (
         "import hashlib,json,pathlib,swebench,importlib.metadata as m; "
         "r=pathlib.Path(swebench.__file__).parent; "
@@ -94,7 +94,7 @@ def native_identity():
         ".read_text('direct_url.json')), 'files':{p.relative_to(r).as_posix():"
         "hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(r.rglob('*.py'))}}))"
     )
-    result = subprocess.run([str(NATIVE_PYTHON), '-c', script], check=True,
+    result = subprocess.run([str(native_python or NATIVE_PYTHON), '-c', script], check=True,
                             capture_output=True, timeout=30, env=native_env())
     identity = json.loads(result.stdout)
     require(identity['origin']['vcs_info']['commit_id'] == HARNESS_REVISION,
