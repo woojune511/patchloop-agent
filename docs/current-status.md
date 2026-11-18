@@ -53,10 +53,15 @@ failure path. The added 61-word instruction did not demonstrate acceptance impro
 its lower cost in one pair is descriptive. Keep `review=none`; the opt-in alternative
 remains an experiment option, not an adopted default policy.
 
-The unresolved question is how to select a counterexample that exercises the
-changed branch's actual state, including overlapping buffers. Both arms already
-performed checks, and the treatment recovered from setup errors; a reminder to
-review and test was insufficient in this selected task. No further intervention is selected.
+The active [fixed-patch diagnostic](history/2026-11-19-mini-fixed-review.md) compares
+the existing review instruction with an assumption-falsification instruction on
+the same prior B patch. The user requested this investigation. Both arms are
+review-only; production source is read-only. The question is whether stating a
+patch assumption and tracing the state that could violate it improves counterexample
+selection. Preparation and isolated public-replay smoke are complete; no new live
+allocation is authorized. The evidence record includes an unrelated-path fast-suite
+failure that did not reproduce in its focused file; the full suite is not reported clean.
+The solving baseline remains unchanged, and no review policy is adopted.
 
 ## Execution boundaries
 

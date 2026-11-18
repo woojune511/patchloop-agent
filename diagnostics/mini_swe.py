@@ -99,6 +99,8 @@ class BashEnvironment(PublicContainer):
     def operator_command(self, script, *, timeout=60):
         seconds = max(1, int(self.deadline.bounded_timeout(timeout)))
         args = ["docker", "exec", "-w", "/testbed"]
+        if user := getattr(self, "execution_user", None):
+            args.extend(["--user", user])
         for key, value in self.env.items():
             args.extend(["-e", f"{key}={value}"])
         args.extend([self.name, "timeout", "-k", "2", str(seconds), "bash", "-c", script])
@@ -153,7 +155,7 @@ class ScriptedModel:
         return CountedModel.format_observation_messages(self, message, outputs, template_vars)
 
 
-def prepare(request):
+def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, extra_inputs=()):
     """Bind public inputs and operator-only evaluation before starting a solver."""
     repo = repository_root().resolve()
     task_path = request.task.resolve()
@@ -166,15 +168,16 @@ def prepare(request):
         # A fresh exact request supplies scope; old authorization files are never consulted.
         load_exact_openai_api_key(request.env_file)
         tracked = command(["git", "-C", repo, "ls-files", "--error-unmatch",
-                           task_path.relative_to(repo).as_posix(), *RUNTIME_FILES])
+                           task_path.relative_to(repo).as_posix(), *runtime_files])
         dirty = command(["git", "-C", repo, "status", "--porcelain", "--",
                          "patchloop", "pyproject.toml", "uv.lock",
-                         task_path.parent.relative_to(repo).as_posix(), *RUNTIME_FILES])
+                         task_path.parent.relative_to(repo).as_posix(), *runtime_files])
         if not tracked.stdout or dirty.stdout:
             raise ValueError("live runtime and task inputs must be committed and clean")
     root = request.state_root.resolve()
     inputs = [task_path, request.upstream.resolve(), request.prepared_source.resolve(),
               request.native_row.resolve(), request.native_python.resolve()]
+    inputs.extend(Path(path).resolve() for path in extra_inputs)
     if request.env_file is not None:
         inputs.append(request.env_file.resolve())
     if root.is_relative_to(repo) or any(path.is_relative_to(root) for path in inputs):
@@ -190,7 +193,9 @@ def prepare(request):
     config["agent"].update(step_limit=request.max_model_calls, cost_limit=0,
                            wall_time_limit_seconds=request.solver_seconds, output_path=None)
     config["model"].update(model_name=request.model, model_kwargs={"reasoning_effort": "xhigh"})
-    if request.review == "branch-contract":
+    if instance_template is not None:
+        config["agent"]["instance_template"] = instance_template
+    elif request.review == "branch-contract":
         config["agent"]["instance_template"] += "\n\n" + BRANCH_CONTRACT_REVIEW
     package = load_task_package(task_path.parent)  # Host only; never a model/environment input.
     source_hash = admission_hash(request.prepared_source)
@@ -238,7 +243,7 @@ def prepare(request):
         "request": request.model_dump(mode="json"), "upstream_revision": UPSTREAM_REVISION,
         "git_commit": git_commit(), "runtime_hash": runtime_content_hash(),
         "adapter_hashes": {
-            name: sha256_bytes((repo / name).read_bytes()) for name in RUNTIME_FILES
+            name: sha256_bytes((repo / name).read_bytes()) for name in runtime_files
         },
         "task_content_hash": package.task_content_hash, "source_hash": source_hash,
         "archive_hash": sha256_bytes(archive.read_bytes()),

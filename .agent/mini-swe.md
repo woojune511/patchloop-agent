@@ -88,3 +88,26 @@ copy of its input row and cannot feed results back into the solver.
 `result.json` separates native acceptance, scope, submission, cleanup, billing,
 model calls and scripted calls. Registered-tool safety remains `NOT_RUN`; container
 inspection is separate evidence. All results are `official=false`, claim-ineligible.
+
+## Fixed-patch review diagnostic
+
+`python -m diagnostics.mini_swe_review --request <request.json>` is a separate
+review-only experiment, not a change to the solving baseline. `ReviewRequest`
+adds an explicit public `frozen_patch` and `frozen_patch_hash`, and selects either
+`branch-contract` or `assumption-falsification`. Defaults are 30 model calls,
+80 bash actions and 900 seconds; live authorization and accounting rules still apply.
+
+Both arms receive the same public task and pre-applied patch through a common
+review-only instance template. Only the review instruction changes. The original
+instruction's revision clause is explicitly restricted to describing a proposed
+fix. Commands run as UID/GID 65534 with the root-owned repository made read-only;
+probes and reports go under `/tmp/review`. No known counterexample or prior action
+trace is included. The instruction is inserted once and retained in linear history.
+
+The reviewer submits a report, not a repair. Its optional self-contained `probe.py`
+is captured even at a known call limit when time remains, with submission status
+recorded separately. After reviewer cleanup, the exact probe is replayed in a fresh
+isolated container with the same frozen patch. Nonzero exit is raw evidence, not a
+defect verdict: setup errors and invalid oracles must be rejected during public
+evidence review. Native grading is NOT_RUN because the candidate is unchanged.
+Scripted smoke reaches this separate public replay and is not agent-quality evidence.
