@@ -1,7 +1,9 @@
 # Fixed-patch counterexample selection comparison
 
-Status: READY / LIVE NOT_RUN, 2026-11-19. User requested the diagnostic; new live cost scope
-is not yet authorized. This open record will receive preparation and result evidence.
+Status: CLOSED, 2026-11-19. The user authorized USD2 total, USD1 per arm, for one
+review per condition. Both ran; B detected the selected public defect and A did
+not. Spend was USD1.0407155. This is a favorable local review signal, not evidence
+of improved end-to-end repair or grounds for changing the solving baseline.
 
 ## Problem and question
 
@@ -51,8 +53,8 @@ an independent task, or a measurement of end-to-end acceptance improvement.
   runtime drift, or an operational failure. Known resource exhaustion is reported
   as incomplete, without another attempt or extra budget.
 
-All proposed limits require fresh user authorization before dispatch. Prior scopes
-are closed. The new request files and their hashes will bind the exact allocation.
+Before dispatch, these proposed limits required fresh user authorization. The user
+confirmed the exact scope below; prior scopes were not consulted or reused.
 
 ## Outcomes and decision rule
 
@@ -109,5 +111,105 @@ journals are external under `C:/pt/mini-fixed-review-20261119`.
   production/test files are unchanged. The cause remains unresolved; no legacy
   file-transaction change is included in this review experiment.
 
-Exact runtime commit/scope hashes and live execution results pending. No provider
-generation or paid input count has run for this new experiment.
+## Authorized execution and results
+
+Both arms ran at `bcf144626ad956bc4d836ce22d2c28770722cb14`, without runtime edits
+between them. The user approved "총 $2 상한으로 실행 (추천)" for the stated task,
+model, credential file, one review per arm, 30 calls and 900 seconds per arm.
+
+- Scope: `C:/pt/mini-fixed-review-20261119/execution-scope.json`,
+  `sha256:0e477a644f5189211560cdeb7070bc7defb15d75a0eed1fc7ec26588c62b1ac4`.
+- A request: `sha256:e085037ca842507c501ff48972c6ae3bf4265303fd3f453957e2708622dee026`.
+- B request: `sha256:1a65d56eb019662b70929bd02187af0cd5a8ef8d3cae6fcfc87187784d7d889e`.
+- Both live manifests matched the frozen public inputs, patch, image, runtime and
+  per-arm config. The exact instruction remained in every dispatch: 30/30 A, 27/27 B.
+
+| Outcome | A: existing instruction | B: assumption falsification |
+| --- | --- | --- |
+| Selected duplication defect detected | No | Yes |
+| Authored probe on fixed patch | Passes, exit 0 | Valid assertion failure, exit 1 |
+| Explicit report submission | No; negative draft printed | Yes |
+| Terminal | 30-call limit | Submitted |
+| Model calls / bash actions | 30 / 39 | 27 / 27 |
+| API cost | USD0.609135 | USD0.4315805 |
+| Elapsed, including public replay | 358.83 s | 265.42 s |
+| Fixed source preserved | Yes | Yes |
+| Reviewer / public replay cleanup | CONFIRMED | CONFIRMED |
+
+Both billing states are known. The total is USD1.0407155, 57 model calls and 66
+bash actions. The USD2 allocation is closed; USD0.9592845 unspent is not authority
+for additional work. Native grading was NOT_RUN and no repair was made.
+
+## Observable counterexample selection
+
+A inspected the patch, grammar and helper code, tested variants of the original
+SQL symptom, and ran 14 existing Delimited tests successfully. Its `bash_38` wrote
+and executed a probe for a single/double trailing delimiter and three SQL inputs.
+It asserted input preservation for `bar..`, but that input reaches a state where
+the concatenated buffers do not overlap. All checks passed, including an isolated
+replay of the exact saved probe. At `bash_39`, A wrote and printed "No defect
+established in the candidate patch." It did not emit the submission marker before
+the call limit. Thus a negative review judgment is observable even though the
+completion protocol was unfinished. Missing `rg`, a mistaken API call and a missing
+dialect caused recoverable setup errors earlier in the trace.
+
+B inspected the changed helper, return sites, public minimum tests and look-ahead
+state construction. It also passed the 14 existing Delimited cases. After recovering
+from one incorrect `RootParseContext` import, it reused the public segment factory.
+At `bash_25` it observed duplication in two configurations; at `bash_26` it saved
+and executed a focused assertion for this case:
+
+```text
+segments = ["bar", "foo"]
+element = "bar", delimiter = ".", terminator = "foo", min_delimiters = 1
+expected: no match; all returned raw text == "barfoo"
+observed: no match; all returned raw text == "barbarfoo"
+```
+
+This is a direct grammar test using the existing public fixture, not a claim that
+the string `barfoo` is an end-to-end SQL reproduction. Public grammar tests also
+construct adjacent token segments. The expectation follows the existing minimum
+tests and `helpers.check_still_complete()`, which requires exact raw reconstruction.
+
+The exact saved B probe failed in a fresh isolated patched container, with the same
+input duplication rather than an import or setup error. An additional **post-run
+public oracle control**, with no provider calls or reviewer feedback, ran the
+unchanged B probe on the original public base: it passed and returned `barfoo`.
+This strengthens the finding that the candidate introduced the demonstrated defect.
+
+B's submitted `bash_27` report explicitly states the necessary non-overlap assumption:
+`matched_segments` must not already contain the current content at the start of
+`mutated_segments`. It traces the terminator path: the current content is appended
+first, then the minimum fails, then the helper prepends that content a second time.
+This is the same public mechanism selected before the experiment, with a smaller
+agent-generated example than the operator's earlier diagnostic. The report proposes
+a revision but no source change was allowed or made.
+
+The public evidence supports alignment with the requested assumption/path review.
+It does not expose when that assumption first formed in private reasoning. Both
+arms used assertions; the observable difference is the state their chosen inputs
+reach, not the mere presence of an assertion or additional review text.
+
+## Decision and limits
+
+The predeclared favorable local signal was met: B detected the selected public
+defect and A did not within identical limits. Preserve assumption/path-focused
+review as a candidate for a fresh-solve comparison. Keep the solving baseline
+`review=none`; no default policy, new submission gate or additional paid run is adopted.
+
+This one pair on an already selected defective patch cannot establish general
+success rates, isolate individual wording components, or show that a solver will
+repair the discovered defect correctly. A reached the common call cap, although
+its printed draft had already stated no defect was established. B's lower cost and
+elapsed time are descriptive; sequential execution and input caching remain limits.
+The next unresolved question is whether this way of selecting counterexamples
+helps during an actual repair, where inspection, editing and verification compete
+for the same resources.
+
+External evidence: `analysis.json`, `validation.json`, `audit-{A,B}.json`,
+`public-actions-{A,B}.json`, `analysis-A-draft-report.txt`, each `live-*/probe.py`,
+`live-B/review.txt`, each `live-*/public-replay/`, `original-control-B/`, and
+`comparison-summary.json`. At analysis close, 38 journals / 527 events validated;
+the closing event binds the analysis and validation hashes. The full fast-suite
+failure documented above remains unresolved; focused and real review-path checks
+are separate evidence.

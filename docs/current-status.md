@@ -53,20 +53,25 @@ failure path. The added 61-word instruction did not demonstrate acceptance impro
 its lower cost in one pair is descriptive. Keep `review=none`; the opt-in alternative
 remains an experiment option, not an adopted default policy.
 
-The active [fixed-patch diagnostic](history/2026-11-19-mini-fixed-review.md) compares
-the existing review instruction with an assumption-falsification instruction on
-the same prior B patch. The user requested this investigation. Both arms are
-review-only; production source is read-only. The question is whether stating a
-patch assumption and tracing the state that could violate it improves counterexample
-selection. Preparation and isolated public-replay smoke are complete; no new live
-allocation is authorized. The evidence record includes an unrelated-path fast-suite
-failure that did not reproduce in its focused file; the full suite is not reported clean.
-The solving baseline remains unchanged, and no review policy is adopted.
+The [fixed-patch diagnostic](history/2026-11-19-mini-fixed-review.md) found the
+selected duplication defect with the assumption-falsification instruction (B),
+while the existing instruction (A) tested different states and missed it. Both
+reviewed the same read-only patch. B's exact probe failed on the patch and passed
+on the original public base. Total cost was USD1.0407155; A reached 30 calls after
+printing a negative draft, while B submitted after 27 calls.
+
+This is a favorable local counterexample-selection signal on one selected defective
+patch, not a fresh repair or a general success-rate result. Keep `review=none` as
+the solving baseline. The next question is whether assumption/path-focused review
+helps during an actual repair; no further run is authorized. The evidence record
+also retains a fast-suite failure in an unchanged legacy transaction path, despite
+passing focused review-path checks and isolated smoke; the full suite is not clean.
 
 ## Execution boundaries
 
-All paid allocations, including the two-task and review A/B USD3 scopes, are closed. Unspent budget
-does not authorize further calls. Live work needs an exact task/model/credential/repeat/cap scope.
+All paid allocations, including the earlier USD3 scopes and fixed-review USD2 scope,
+are closed. Unspent budget does not authorize further calls. Live work needs an exact
+task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 
