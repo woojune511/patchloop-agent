@@ -46,16 +46,21 @@ probe found that the SQLFluff patch bypassed an existing minimum-delimiter condi
 the pydicom failure remains unexplained. These selected failures do not estimate
 overall accuracy. No extra planner, memory, context policy or submission gate is selected.
 
-The user requested a [small review comparison](history/2026-11-19-mini-review.md).
-An opt-in 61-word instruction asks for one counterexample against an existing
-condition in changed code. Default `review=none` preserves the baseline prompt.
-The proposed experiment is one fresh SQLFluff-1517 solve per arm, with identical
-model and limits. Implementation/preflight exists; paid execution awaits a new
-explicit USD3 cap. This is an experiment option, not an adopted default policy.
+The [review A/B](history/2026-11-19-mini-review.md) also received native FAIL in both
+arms, spending USD1.546364. Both passed 166 public tests and the frozen four-case
+diagnostic. Further public probes found shared input duplication in a changed
+failure path. The added 61-word instruction did not demonstrate acceptance improvement;
+its lower cost in one pair is descriptive. Keep `review=none`; the opt-in alternative
+remains an experiment option, not an adopted default policy.
+
+The unresolved question is how to select a counterexample that exercises the
+changed branch's actual state, including overlapping buffers. Both arms already
+performed checks, and the treatment recovered from setup errors; a reminder to
+review and test was insufficient in this selected task. No further intervention is selected.
 
 ## Execution boundaries
 
-All paid allocations, including the two-task USD3 scope, are closed. Unspent budget
+All paid allocations, including the two-task and review A/B USD3 scopes, are closed. Unspent budget
 does not authorize further calls. Live work needs an exact task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
