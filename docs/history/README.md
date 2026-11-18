@@ -1,6 +1,6 @@
 # History
 
-- [mini](2026-11-19-mini-swe-start.md), [2 tasks](2026-11-19-mini-small.md)
+- [November mini investigations](2026-11/README.md)
 - [Runtime](2026-10-29-runtime-usability-followup.md)
 - [October](2026-10/README.md)
 - [Requests](2026-10-23-requests.md), [CVE](2026-10-23-security.md)

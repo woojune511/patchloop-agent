@@ -46,6 +46,14 @@ RUNTIME_FILES = (
     "diagnostics/swebench_lite_native.py",
 )
 
+BRANCH_CONTRACT_REVIEW = (
+    "Before submitting, review the changed code against nearby public source and existing tests. "
+    "Identify an existing condition or invariant your patch could bypass, and run one small "
+    "counterexample that distinguishes a correct fix from merely removing the reported symptom. "
+    "If the check reveals a defect, revise the patch and rerun the affected checks. "
+    "Keep the review focused on the actual changes."
+)
+
 
 class MiniRequest(StrictModel):
     """Explicit inputs for one fresh solve; no inherited allocation or resume."""
@@ -65,6 +73,7 @@ class MiniRequest(StrictModel):
     max_model_calls: int = Field(default=40, ge=1)
     max_actions: int = Field(default=100, ge=1)
     solver_seconds: int = Field(default=1470, ge=1, le=3600)
+    review: Literal["none", "branch-contract"] = "none"
     mock_commands: list[str] | None = None
 
     @model_validator(mode="after")
@@ -181,6 +190,8 @@ def prepare(request):
     config["agent"].update(step_limit=request.max_model_calls, cost_limit=0,
                            wall_time_limit_seconds=request.solver_seconds, output_path=None)
     config["model"].update(model_name=request.model, model_kwargs={"reasoning_effort": "xhigh"})
+    if request.review == "branch-contract":
+        config["agent"]["instance_template"] += "\n\n" + BRANCH_CONTRACT_REVIEW
     package = load_task_package(task_path.parent)  # Host only; never a model/environment input.
     source_hash = admission_hash(request.prepared_source)
     source, checkout = load_source(request.prepared_source, public.repository.url,

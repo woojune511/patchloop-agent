@@ -46,10 +46,12 @@ probe found that the SQLFluff patch bypassed an existing minimum-delimiter condi
 the pydicom failure remains unexplained. These selected failures do not estimate
 overall accuracy. No extra planner, memory, context policy or submission gate is selected.
 
-The next question is whether inspecting conditions in changed branches and testing
-one discriminating counterexample improves correctness. This is a candidate for
-investigation, not an adopted mechanism. Local/mock validation remains in the
-transition record; the two-task record separates autonomous results from operator probes.
+The user requested a [small review comparison](history/2026-11-19-mini-review.md).
+An opt-in 61-word instruction asks for one counterexample against an existing
+condition in changed code. Default `review=none` preserves the baseline prompt.
+The proposed experiment is one fresh SQLFluff-1517 solve per arm, with identical
+model and limits. Implementation/preflight exists; paid execution awaits a new
+explicit USD3 cap. This is an experiment option, not an adopted default policy.
 
 ## Execution boundaries
 

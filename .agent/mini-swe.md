@@ -7,8 +7,9 @@ The old registered-tool runtime and historical comparator commands remain separa
 ## Solving behavior
 
 Use upstream v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
-Keep DefaultAgent, SWE-bench system/instance prompts, Responses action parser and
-observation/error templates unchanged. Context is a linear history; there is no
+DefaultAgent, Responses action parser and observation/error templates stay unchanged.
+With the default `review=none`, upstream system/instance prompts also stay unchanged.
+Context is a linear history; there is no
 PatchLoop plan, managed memory, edit-count limit, observed-anchor gate, mandatory
 public-check gate or forced submission. Upstream still requests source-only patches
 and recommends reproduction and testing.
@@ -46,6 +47,12 @@ manifest, allocation or machine-specific path is automatically selected.
   and the desired response ceiling remains 25,000 tokens.
 - `repeat`: 1. `max_model_calls`: 40, `max_actions`: 100, `solver_seconds`: 1470
   by default. These are resource limits, not a live allocation.
+- `review`: `none` (default) or `branch-contract`. The experimental alternative
+  appends one fixed instruction to the instance prompt: inspect existing conditions
+  in changed code, run a discriminating counterexample, and revise/retest if needed.
+  It contains no task-specific example, adds no tool or submission gate, and uses
+  the same resource limits. The request and complete prompt are bound in the manifest
+  and config hash. This is an explicit experiment option, not an adopted default.
 
 Live execution additionally requires `env_file` and a positive `max_cost_usd`.
 The cap covers the one invocation/attempt. Runtime and task inputs must be committed
