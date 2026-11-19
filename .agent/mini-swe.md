@@ -47,12 +47,15 @@ manifest, allocation or machine-specific path is automatically selected.
   and the desired response ceiling remains 25,000 tokens.
 - `repeat`: 1. `max_model_calls`: 40, `max_actions`: 100, `solver_seconds`: 1470
   by default. These are resource limits, not a live allocation.
-- `review`: `none` (default) or `branch-contract`. The experimental alternative
-  appends one fixed instruction to the instance prompt: inspect existing conditions
-  in changed code, run a discriminating counterexample, and revise/retest if needed.
-  It contains no task-specific example, adds no tool or submission gate, and uses
-  the same resource limits. The request and complete prompt are bound in the manifest
-  and config hash. This is an explicit experiment option, not an adopted default.
+- `review`: `none` (default), `branch-contract`, or `assumption-falsification`.
+  Both experimental alternatives append one fixed instruction to the initial instance
+  prompt, retained in linear history. The first requests a counterexample for an
+  existing condition; the second requests a necessary patch assumption, a path/state
+  that could violate it, and an assertion with a public expected result. Both request
+  revision and rechecking if a defect is found. They contain no task-specific example,
+  add no tool, review phase or submission gate, and use the same resource limits.
+  Request/config hashes bind the exact prompt. Neither is an adopted default policy.
+  The assumption text is shared unchanged with the fixed-patch review diagnostic.
 
 Live execution additionally requires `env_file` and a positive `max_cost_usd`.
 The cap covers the one invocation/attempt. Runtime and task inputs must be committed

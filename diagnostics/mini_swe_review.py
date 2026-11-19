@@ -22,15 +22,7 @@ from patchloop.environment import load_exact_openai_api_key
 from patchloop.util import sha256_bytes
 
 RUNTIME_FILES = (*mini.RUNTIME_FILES, "diagnostics/mini_swe_review.py")
-ASSUMPTION_REVIEW = (
-    "Before submitting, select one changed operation or branch most likely to be wrong. "
-    "State one assumption that must hold for that change to be correct. Trace the paths "
-    "and state changes leading to that point, and construct an input that could falsify "
-    "the assumption. Establish the expected result from public requirements, source and "
-    "existing tests before executing the check, and express it as an assertion. "
-    "If the check reveals a defect, revise the patch and rerun the affected checks. "
-    "Keep the review focused on the actual changes."
-)
+ASSUMPTION_REVIEW = mini.ASSUMPTION_REVIEW
 REVIEW_TASK = """<public_task>
 {{task}}
 </public_task>

@@ -191,7 +191,7 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
     env.cleanup.assert_not_called()
 
 
-@pytest.mark.parametrize("review", [None, "branch-contract"])
+@pytest.mark.parametrize("review", [None, "branch-contract", "assumption-falsification"])
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     tmp_path, monkeypatch, review,
 ):
@@ -226,7 +226,9 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     assert Agent == "UPSTREAM_AGENT" and config["agent"]["system_template"] == "UPSTREAM"
     assert public.issue.description in text and "PRIVATE_SENTINEL" not in text
     assert "PRIVATE_SENTINEL" not in json.dumps(config)
-    expected_prompt = "{{task}}" + ("\n\n" + mini.BRANCH_CONTRACT_REVIEW if review else "")
+    instruction = {None: "", "branch-contract": mini.BRANCH_CONTRACT_REVIEW,
+                   "assumption-falsification": mini.ASSUMPTION_REVIEW}[review]
+    expected_prompt = "{{task}}" + ("\n\n" + instruction if review else "")
     assert config["agent"]["instance_template"] == expected_prompt
     manifest = json.loads((req.state_root / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["request"]["review"] == (review or "none")

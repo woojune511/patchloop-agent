@@ -53,6 +53,15 @@ BRANCH_CONTRACT_REVIEW = (
     "If the check reveals a defect, revise the patch and rerun the affected checks. "
     "Keep the review focused on the actual changes."
 )
+ASSUMPTION_REVIEW = (
+    "Before submitting, select one changed operation or branch most likely to be wrong. "
+    "State one assumption that must hold for that change to be correct. Trace the paths "
+    "and state changes leading to that point, and construct an input that could falsify "
+    "the assumption. Establish the expected result from public requirements, source and "
+    "existing tests before executing the check, and express it as an assertion. "
+    "If the check reveals a defect, revise the patch and rerun the affected checks. "
+    "Keep the review focused on the actual changes."
+)
 
 
 class MiniRequest(StrictModel):
@@ -73,7 +82,7 @@ class MiniRequest(StrictModel):
     max_model_calls: int = Field(default=40, ge=1)
     max_actions: int = Field(default=100, ge=1)
     solver_seconds: int = Field(default=1470, ge=1, le=3600)
-    review: Literal["none", "branch-contract"] = "none"
+    review: Literal["none", "branch-contract", "assumption-falsification"] = "none"
     mock_commands: list[str] | None = None
 
     @model_validator(mode="after")
@@ -195,8 +204,10 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     config["model"].update(model_name=request.model, model_kwargs={"reasoning_effort": "xhigh"})
     if instance_template is not None:
         config["agent"]["instance_template"] = instance_template
-    elif request.review == "branch-contract":
-        config["agent"]["instance_template"] += "\n\n" + BRANCH_CONTRACT_REVIEW
+    elif request.review != "none":
+        instruction = (BRANCH_CONTRACT_REVIEW if request.review == "branch-contract"
+                       else ASSUMPTION_REVIEW)
+        config["agent"]["instance_template"] += "\n\n" + instruction
     package = load_task_package(task_path.parent)  # Host only; never a model/environment input.
     source_hash = admission_hash(request.prepared_source)
     source, checkout = load_source(request.prepared_source, public.repository.url,

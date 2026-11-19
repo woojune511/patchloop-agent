@@ -62,10 +62,13 @@ printing a negative draft, while B submitted after 27 calls.
 
 This is a favorable local counterexample-selection signal on one selected defective
 patch, not a fresh repair or a general success-rate result. Keep `review=none` as
-the solving baseline. The next question is whether assumption/path-focused review
-helps during an actual repair; no further run is authorized. The evidence record
-also retains a fast-suite failure in an unchanged legacy transaction path, despite
-passing focused review-path checks and isolated smoke; the full suite is not clean.
+the solving baseline. The user requested the next [fresh-solve comparison](history/2026-11-19-mini-fresh-review.md)
+on the same public task, followed by a frozen-instruction comparison on new dev-train
+tasks. The current preparation compares the existing and assumption instructions
+from the original source, with no prior patch or counterexample in solver context.
+Preparation is complete: 60 focused checks, 1,320 fast checks (one skip), Ruff and
+real isolated smoke passed. No new paid scope is authorized yet. The earlier
+legacy transaction test failure did not reproduce in this run; no fix is claimed.
 
 ## Execution boundaries
 
