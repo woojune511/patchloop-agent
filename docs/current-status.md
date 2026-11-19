@@ -4,6 +4,11 @@ Updated: 2026-11-19. Source owns behavior; historical reports are evidence, not 
 
 ## Active decision
 
+Pause new experiments and research harness differences first, as requested on
+2026-11-19. The [first GPT-5.4 research review](history/2026-11-19-gpt54-harness-research.md)
+identifies independent validation and Codex execution/context management as reading
+priorities. Reported higher scores do not yet justify a policy change or a paid run.
+
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
 interface. Keep isolation, resource/accounting limits, external logs and independent
@@ -33,59 +38,28 @@ to those commands. They are not the new improvement baseline.
 
 ## Evidence and unresolved question
 
-The [October mini measurement](history/2026-10-30-mini-swe-gpt54-dev20.md) accepted
-12/20 for USD8.915652. The [October PatchLoop panel](history/2026-10-29-repair-dev20-results.md)
-accepted 10/20 for USD11.7967235. Resource/interface conditions differed; these are
-historical descriptive results, not measurements of the new entry point or causal
-proof that one architecture is better.
+The [November investigation index](history/2026-11/README.md) preserves the closed
+baseline and review results. A favorable fixed-patch diagnostic did not transfer
+to a fresh-solve advantage: SQLFluff failed both arms, and pydicom passed both.
+The final one-versus-three-candidate diagnostic found a valid defect in both arms,
+with no incremental discovery advantage. Both reached the call cap before explicit
+submission. Keep `review=none`; none of these comparisons supports policy adoption.
 
-The [first small baseline](history/2026-11-19-mini-small.md) and
-[generic review comparison](history/2026-11-19-mini-review.md) produced no accepted
-repairs and exposed public condition/input-preservation failures. The
-[fixed-patch diagnostic](history/2026-11-19-mini-fixed-review.md) then found one
-selected duplication defect with the assumption instruction (B), while the existing
-instruction (A) missed it. That favorable local review signal did not establish
-fresh repair improvement.
+The external research separates matching GPT-5.4/xhigh reports from other-effort
+comparisons. Codex scored higher than mini on SWE Atlas v1; icat reported a higher
+SWE-bench Pro result, but its mini baseline, costs and accessible implementation
+are incompletely matched. Broader LoopsBench results use mixed effort settings.
+These are published findings, not local reproductions or isolated causal effects.
 
-The [fresh-solve pair](history/2026-11-19-mini-fresh-review.md) is now complete:
-both submitted and received native FAIL for USD1.3422995 total. Both passed 166
-public tests; A passed 7/8 known diagnostics and B passed 5/8. B's assertion checked
-SQL parsing behavior but missed a minimum-delimiter condition bypass introduced by
-its new partial-match return. The shared input-loss failure also exists on the
-original base. No fresh-solve advantage was demonstrated; keep `review=none`.
+The active question is whether our failures reflect biased verification, weak
+contract understanding, or insufficient useful work within the budget. Read the
+relevant implementation and matched evaluation conditions before selecting another
+intervention. Complexity and higher reported scores alone are not adoption grounds.
 
-The [new-task comparison](history/2026-11-19-mini-review-transfer.md) is also closed.
-Pydicom-1694 passed native grading, 26 existing tests and two frozen public contract
-checks in both arms, for USD0.3204075 total. Both made the same central repair;
-B added explicit assertions but found no further defect. B used 16 model calls
-versus A's 11 in this pair; this is not a general efficiency estimate. There is no
-observed correctness advantage for B, and no no-review arm in this comparison.
-The other prospectively selected task, pvlib-1606, was not run: its existing image
-cannot import the original base due to NumPy 2 incompatibility.
-
-The fixed-patch success remains local; full-solve evidence does not support adopting
-the instruction. Retain the minimal baseline. Selecting checks that exercise the
-conditions altered by a patch remains unresolved.
-
-The [candidate-selection diagnostic](history/2026-11-19-mini-candidates.md) is closed.
-On the same read-only SQLFluff patch, both the one-candidate and three-entry reviews
-found an introduced trailing-condition defect with one new case. Exact probes
-failed on the candidate and passed on base. B also listed a valid minimum-condition
-candidate but selected the same failure property as A. Its three entries covered
-two distinct properties, so requested diversity was only partially achieved.
-Both printed positive drafts but reached 30 calls before explicit submission.
-Total cost: USD0.9888975. No incremental discovery advantage or policy adoption.
-
-The unresolved questions are reliable semantic diversity, useful selection when
-one candidate misses, and completion within the review budget. The selected checks
-here were both valid, so their selection is not itself a failure. No further paid
-run or larger budget is selected. The full-solving baseline remains minimal.
-
-Current validation: 51 focused checks, 1,322 fast checks (one skip), Ruff and isolated
-scripted review replay passed. Original-source controls and public action audits
-completed. Scripted checks are integration evidence, not autonomous review quality.
-The earlier intermittent legacy transaction failure remains unfixed; current fast
-checks passed.
+Prior runtime validation: 51 focused checks, 1,322 fast checks (one skip), Ruff and
+isolated scripted review replay passed. This research changes documentation only.
+Scripted replay is integration evidence, not autonomous review quality. The earlier
+intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
