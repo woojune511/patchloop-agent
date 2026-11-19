@@ -14,3 +14,4 @@
 - [Follow-up audit of new-input compliance](../2026-11-20-mini-contract-transfer-compliance.md)
 - [Explicit new-input instruction, revised B only](../2026-11-20-mini-new-input.md)
 - [Existing-behavior preservation diagnostic](../2026-11-20-mini-preservation.md)
+- [Follow-up audit of preservation case selection](../2026-11-20-mini-preservation-selection.md)

@@ -74,8 +74,12 @@ whose assertions passed on both sources. Its stated link reaches the edited func
 but does not establish the changed empty/non-code-section branch conditions. Coverage
 was not instrumented. The actual exploration also preceded selection and exceeded
 the new-case budget, despite the full protocol remaining in all 28 model requests.
-The remaining question is relevant branch targeting with bounded selection; no
-causal discovery advantage, end-to-end repair gain or generalization is established.
+The [selection audit](history/2026-11-20-mini-preservation-selection.md) found direct
+grammar inputs with expected-rejection potential in the pre-selection context. The
+reviewer submitted the exact public SQL case without recording a comparison against
+those inputs. The open question is how to select and justify a branch-sensitive
+assertion within the case budget. Causal discovery advantage, repair gain and
+generalization remain unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
