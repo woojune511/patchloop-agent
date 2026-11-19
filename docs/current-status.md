@@ -11,7 +11,10 @@ the chosen case reaches the candidate's changed branch. Both final cases also pa
 candidate; no regression was found. Before recording its selection, B executed eight
 extra generated combinations, violating the case budget and timing protocol. The
 procedure was only partly realized, with no causal gain or policy-adoption evidence.
-Its USD1 allocation closed at USD0.765551. No further paid run is selected.
+The [operator replay](history/2026-11-20-mini-preservation-replay.md) turned one
+explored input into a preservation assertion. It passed on original and failed on
+the fixed patch, confirming a regression missed by the submitted probe. The replay
+used zero model calls. The live allocation closed at USD0.765551.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -77,9 +80,10 @@ the new-case budget, despite the full protocol remaining in all 28 model request
 The [selection audit](history/2026-11-20-mini-preservation-selection.md) found direct
 grammar inputs with expected-rejection potential in the pre-selection context. The
 reviewer submitted the exact public SQL case without recording a comparison against
-those inputs. The open question is how to select and justify a branch-sensitive
-assertion within the case budget. Causal discovery advantage, repair gain and
-generalization remain unestablished.
+those inputs. For `bar . bar . .`, the operator measured match length zero on
+original and four on candidate with `allow_trailing=False`. The open question is how
+to select and justify such an assertion within the case budget. Causal discovery
+advantage, repair gain and generalization remain unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
