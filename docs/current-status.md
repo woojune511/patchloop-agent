@@ -67,23 +67,29 @@ The fixed-patch success remains local; full-solve evidence does not support adop
 the instruction. Retain the minimal baseline. Selecting checks that exercise the
 conditions altered by a patch remains unresolved.
 
-The user requested a small [candidate-selection diagnostic](history/2026-11-19-mini-candidates.md).
-Freeze the latest SQLFluff B patch and compare the existing one-assumption review
-with three distinct candidate assumptions followed by selection of one. Both record
-their choice before executing one new case. This separates observable candidate
-coverage from selection, without new tools or a finish gate. Preparation is complete:
-focused checks, Ruff, 1,322 fast checks (one skip), isolated scripted review replay
-and the original-source public control passed. The proposed USD2 scope is not
-authorized. No baseline policy is adopted.
+The [candidate-selection diagnostic](history/2026-11-19-mini-candidates.md) is closed.
+On the same read-only SQLFluff patch, both the one-candidate and three-entry reviews
+found an introduced trailing-condition defect with one new case. Exact probes
+failed on the candidate and passed on base. B also listed a valid minimum-condition
+candidate but selected the same failure property as A. Its three entries covered
+two distinct properties, so requested diversity was only partially achieved.
+Both printed positive drafts but reached 30 calls before explicit submission.
+Total cost: USD0.9888975. No incremental discovery advantage or policy adoption.
 
-Runtime validation: 60 focused checks, 1,320 fast checks (one skip), Ruff and real
-isolated mock smoke passed. The earlier legacy transaction test failure did not
-reproduce in that run; no fix is claimed. New-task isolation, public replay and
-scripted native smoke passed; the scripted smoke is not agent-quality evidence.
+The unresolved questions are reliable semantic diversity, useful selection when
+one candidate misses, and completion within the review budget. The selected checks
+here were both valid, so their selection is not itself a failure. No further paid
+run or larger budget is selected. The full-solving baseline remains minimal.
+
+Current validation: 51 focused checks, 1,322 fast checks (one skip), Ruff and isolated
+scripted review replay passed. Original-source controls and public action audits
+completed. Scripted checks are integration evidence, not autonomous review quality.
+The earlier intermittent legacy transaction failure remains unfixed; current fast
+checks passed.
 
 ## Execution boundaries
 
-All paid allocations, including both fresh-solve USD3 scopes and fixed-review USD2,
+All paid allocations, including both fresh-solve USD3 and both fixed-review USD2 scopes,
 are closed. Unspent budget does not authorize further calls. Live work needs an exact
 task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,

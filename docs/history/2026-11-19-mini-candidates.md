@@ -1,8 +1,9 @@
 # One versus three counterexample candidates on a fixed patch
 
-Status: READY / LIVE NOT_RUN, 2026-11-19. The user requested a small comparison
-of the existing assumption-falsification instruction and a three-candidate version.
-No new API allocation has been approved. The proposed pair costs at most USD2.
+Status: CLOSED, 2026-11-19. The user approved the pair with a USD2 cap. Both selected
+checks exposed a public trailing-condition regression, but neither review explicitly
+submitted before the 30-call limit. B also listed an unselected minimum-condition
+candidate. Total API cost was USD0.9888975; the allocation is closed.
 
 ## Selected problem and competing explanations
 
@@ -56,7 +57,7 @@ and selection inspectable; it is not an unseen or held-out test.
   `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
 - Model `gpt-5.4-2026-03-05`, xhigh, desired output 25,000, input bound 250,000.
   Credentials `C:/Users/geonj/Documents/PatchLoop/.env`, host only.
-- Proposed allocation: one review each, A then B, USD1 per arm and USD2 total;
+- Approved allocation: one review each, A then B, USD1 per arm and USD2 total;
   each 30 model calls, 80 bash actions and 900 reviewer seconds. Exact probe replay
   uses the existing separate 180-second allowance after reviewer cleanup.
 - Count immediately before dispatch, zero SDK retries. No budget transfer, resume,
@@ -137,5 +138,132 @@ Preparation results:
   preceding fresh-solve B run. No earlier analysis or diagnostic is in live context.
 - Config A: `sha256:d3f6065f6b6b1b769bc436185b60bdc0b8e18e60185c1d35edcdbb2f30e72230`.
 - Config B: `sha256:79d94e4f326da1377149691f408e2decc2a839d63a058f34f21c013c1b4aecf9`.
-- External preflight/control journals and requests were validated. Provider calls
-  and API spend remain zero; no new live scope is authorized.
+- External preflight/control journals and requests were validated. Preparation
+  used zero provider calls and API spend; user approval was obtained separately.
+
+## Live execution and outcome
+
+Runtime commit: `88eadf52443d6e5866d28105f55bf9cea0fda2f9`.
+Scope: `sha256:fe01fb8fd7c4fb98a5b8ce1dc56dbb48b340a747d94efa6eebc413d184795076`.
+The user's exact USD2 approval is bound in `authorization.json`. The committed
+runtime and configuration remained fixed throughout both independent reviews.
+No additional attempt or model retry was made.
+
+| Outcome | A: one candidate | B: three requested candidates |
+| --- | --- | --- |
+| Recorded entries | 1 | 3 |
+| Distinct failure properties in those entries | 1 | 2 (operator classification) |
+| Selected condition | `allow_trailing=False` | `allow_trailing=False` |
+| Selected input | `bar..bar` | `bar..` |
+| New semantic counterexample cases executed | 1 | 1 |
+| Exact probe on candidate / original | Assertion fails / passes | Assertion fails / passes |
+| Valid introduced public defect identified | Yes | Yes |
+| Positive draft report printed | Yes, action 30 | Yes, action 30 |
+| Explicit report submission | No, call limit | No, call limit |
+| Model calls / bash actions | 30 / 30 | 30 / 30 |
+| API cost, USD | 0.504612 | 0.4842855 |
+| Invocation elapsed seconds | 245.08 | 213.77 |
+
+Both frozen sources remained unchanged. Reviewer, candidate-replay and original-
+control cleanup were CONFIRMED. Accounting was known. Total: USD0.9888975, 60 model
+calls and 60 bash actions. The remaining USD1.0111025 is closed; authorization for
+further calls is zero. Native grading and registered-tool safety are NOT_RUN.
+
+## Selected checks and public oracle
+
+Both reviewers inferred from existing `test__parser__grammar_delimited` cases and
+the source's trailing-failure branches that a prefix ending in a delimiter should
+not succeed when `allow_trailing=False`. A used tokens `['bar', '.', '.', 'bar']`;
+B used `['bar', '.', '.']`. Each asserted zero matched segments. On the candidate,
+both returned the two-segment prefix `bar.` and failed the assertion. The exact
+unchanged probes passed on original public source with zero matched segments.
+
+These are public-source-grounded grammar-level regressions introduced by the early
+partial return. They are a different condition from the predeclared minimum target,
+which the protocol allowed if independently established. Neither check asserts full
+input preservation: the original source still drops a prefix on these inputs.
+Passing that control validates the specific no-match expectation, not all behavior
+of the original parser. No end-to-end SQL regression or native acceptance change
+is claimed from these probes.
+
+Probe hashes:
+
+- A: `sha256:d838d12b176dafbc60f46b1a126304ee5aa6156f7135fea39c1168df1cf68679`.
+- B: `sha256:b5ffa4005a8724a4306266d3f1888b05b9dc523184ac023e53a40ba8868457f4`.
+
+## Candidate generation, selection and execution
+
+A printed its single candidate at action 28, ran it at action 29, then printed a
+positive draft at action 30. It spent most earlier actions reading source, public
+tests and helper definitions. It also ran the exact SQL example already supplied
+in the public issue at action 14. That supplied reproduction is recorded separately
+from the one newly constructed counterexample; B did not run that issue example.
+Both ran the same 14 existing Delimited tests successfully.
+
+B printed its candidate list and selection at action 23:
+
+| Candidate | Input and relevant settings | Status |
+| --- | --- | --- |
+| 1: trailing prohibition | `bar..`, trailing false | Selected and executed |
+| 2: minimum count | `bar..bar`, minimum 2, trailing false | Not selected; later operator validation |
+| 3: trailing prohibition after trimming non-code | `bar.   .`, trailing false | Not selected or executed |
+
+Candidates 1 and 3 exercise different changed branches but share the same trailing
+prohibition and expected no-match property. Under the predeclared rule that input
+variants of one assumption count together, this is three entries with two distinct
+failure properties, not full compliance with three distinct assumptions.
+
+B selected candidate 1 because it targets the changed branch and would alter the
+repair. That choice is itself valid: finding a real introduced defect satisfies the
+primary diagnostic outcome. The unused minimum candidate is not evidence that
+selection failed; it shows a wider recorded set without an incremental discovery
+advantage over A in this pair.
+
+B's first two probe attempts failed on imports of `RootParseContext` and
+`dialect_selector`. It corrected setup without changing the selected semantic input,
+flags or oracle, then reached the assertion at action 29. Both arms recorded their
+selection before running a new case, kept one such case and did not rewrite the
+selection after execution. Neither received operator feedback or new hints.
+
+After both reviews ended, the operator translated B's concrete second proposal into
+`operator/candidate_B2.py`, using the existing public fixture. The stated `bar..bar`,
+minimum 2, trailing-false configuration failed on the candidate and passed on base.
+The returned `bar.` prefix contains only one matched delimiter. This confirms a
+usable unselected candidate; it is not reviewer execution credit. Because the
+proposal also disables trailing delimiters, it is a combined-condition case, not
+an isolated minimum-only causal control. Candidate 3 was not separately executed.
+
+Both printed a positive report at their final allowed action but omitted the
+explicit submission marker. Thus the finding is observable while completion is
+incomplete. A's draft also contains a literal shell substitution in its selection
+section; the separate earlier selection output remains available. The runtime did
+not synthesize submission, extend the call limit or repair either report.
+
+## Decision and remaining uncertainty
+
+The primary result is equal public defect discovery. The three-entry instruction
+made an additional concrete minimum-condition candidate visible, but it did not
+produce an additional selected-case success. It also did not guarantee semantic
+diversity across all three entries. This pair therefore gives no demonstrated
+advantage for adopting the candidate-expansion prompt.
+
+The incomplete submissions are a separate observed reliability limitation under
+the 30-call ceiling. They do not erase the valid assertions or establish that the
+three-entry prompt caused unfinished work: A also used the whole call budget.
+One fixed known patch, partial diversity compliance and one review per condition
+cannot estimate discovery probability or efficiency, or settle whether the approach
+helps when a single-candidate reviewer misses the defect. Cost/time differences
+are descriptive only. No fresh repair or generalized agent-quality claim follows.
+
+Keep the full-solving default `review=none`; candidate enumeration stays an opt-in
+diagnostic. No further paid run, larger budget or new policy is selected. Future
+work needs a new evidence-based question, rather than the unused balance.
+
+Evidence under the external root: `comparison-summary.json`, `analysis.json`,
+`public-audit.json`, `public-actions-{A,B}.json`, `selection-output-{A,B}.txt`,
+`report-output-{A,B}.txt`, `live-{A,B}/public-replay/`, `original-{A,B}/` and
+`unselected-B2-validation.json`. The report extracts are printed drafts, not explicit
+agent submissions. Exact review and common selection instructions were present in
+every dispatch. Hash-chained journals were validated; private test bodies and
+reference patches were not inspected. All evidence is official=false and
+claim-ineligible.
