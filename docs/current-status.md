@@ -21,6 +21,10 @@ the edited returns. B chose the previously explored `bar ; ;` input and reached
 the changed return, with a match length of zero on original and two on candidate.
 This supports the selection instruction for this pool and patch. Repeatability
 and repair gains remain unestablished.
+In the [pydicom transfer pair](history/2026-11-20-mini-selection-pydicom.md),
+both instructions chose the same public conversion exception check. It passed
+on both sources and missed the changed retrieval exception route, even though
+the fixed pool contained an original-passing case that exercised it.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -89,9 +93,10 @@ reviewer submitted the exact public SQL case without recording a comparison agai
 those inputs. For `bar . bar . .`, the operator measured match length zero on
 original and four on candidate with `allow_trailing=False`. The completed fixed pool
 follow-up shows one model selection with the same kind of preservation check.
-The open question is whether the selection instruction transfers beyond this pool
-and patch. Causal discovery advantage, repair gain and generalization remain
-unestablished.
+Pydicom supplied a structured contrast between retrieval and conversion errors.
+The branch-first selection still treated the enclosing `try` as sufficient.
+The open question is how to check which operation and state make a path differ.
+Causal discovery advantage, repair gain and generalization remain unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
@@ -103,10 +108,10 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid scopes are closed. The fixed pool comparison settled USD0.150760 for A
-and USD0.1534025 for the B follow-up. The initial B timed out after dispatch and
-its cost is unknown. Unused reservations and prior allocations do not authorize
-another attempt. Live work needs an exact task/model/credential/repeat/cap scope.
+All paid scopes are closed. The pydicom selection pair settled USD0.0733065.
+The initial SQLFluff B timed out after dispatch and its cost remains unknown.
+Unused reservations and prior allocations do not authorize another attempt.
+Live work needs an exact task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 
