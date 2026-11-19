@@ -125,3 +125,16 @@ protocol audited from public actions, not a new tool or execution gate. Violatio
 limit interpretation and are not silently treated as matched check budgets.
 Omitting the field preserves the prior review workflow. The full-solving default
 and its review options are unchanged.
+
+For original-source test design, set `patch_visibility=shown|hidden`, `review=none`
+and omit `counterexample_candidates`. Both conditions use the same instruction and
+read-only original source. `shown` adds the public diff at `/tmp/candidate.patch`;
+`hidden` never copies candidate bytes into the designer container. Neither applies
+the patch during design. Applying/emulating it in a writable copy is prohibited by
+the common instruction and audited from actions, not a new general-bash filter.
+The probe and report are captured and hash-bound before designer cleanup. The exact
+probe then runs in separate original and candidate containers, without model feedback.
+Known call limits may preserve a draft; they never synthesize report submission.
+Both exit codes require public-oracle review; original failures can be the initial
+bug, and setup errors are not defect discoveries. Native grading remains NOT_RUN.
+The fixed-patch review behavior above remains the default when visibility is omitted.

@@ -1,4 +1,4 @@
-"""Fixed-public-patch review diagnostic; no repair or native acceptance claim."""
+"""Public-patch review and original-source test design; no repair quality claim."""
 
 from __future__ import annotations
 
@@ -73,19 +73,56 @@ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat /tmp/review/report.txt
 %s
 </review_instruction>
 """
+TEST_DESIGN_TASK = """<public_task>
+{{task}}
+</public_task>
+
+Design executable behavioral checks for a candidate repair of this public issue.
+/testbed contains the ORIGINAL, unmodified repository and is read-only. A candidate
+diff may be available at /tmp/candidate.patch; inspect it if present. It is only a
+proposed change and is not evidence of correct behavior. Do not apply the candidate,
+create modified copies of task code, or emulate its implementation in your probe.
+Run task code only from the original /testbed source during this session.
+
+Establish expected behavior from the public issue, source and existing tests.
+Write a focused, self-contained /tmp/review/probe.py with behavioral assertions
+covering the issue and related invariants. Do not assert patch text or merely copy
+observed output as the expected result. Use clear assertion messages to distinguish
+semantic failures from setup errors. Run it as `python /tmp/review/probe.py` from
+/testbed and inspect the result. An assertion may fail on the original because the
+reported bug is still present; do not weaken a justified expectation to make it pass.
+
+Save /tmp/review/report.txt with the checks, public basis for each expected result,
+executed command and original-source observations. State any uncertainty honestly.
+The exact probe and report will be frozen after this session, then the probe will
+be replayed on original and candidate source separately. You will not receive the
+candidate execution results or have another opportunity to change the checks.
+
+You have an offline bash environment. Each response must include at least one bash
+tool call. Commands run in fresh subshells; /tmp files persist. The probe must work
+without other files you created. Do not modify repository files or permissions.
+Submit a report, not a source patch. To finish, run:
+echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat /tmp/review/report.txt
+"""
 
 
 class ReviewRequest(mini.MiniRequest):
     frozen_patch: Path
     frozen_patch_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
-    review: Literal["branch-contract", "assumption-falsification"] = "branch-contract"
+    review: Literal["none", "branch-contract", "assumption-falsification"] = "branch-contract"
     counterexample_candidates: Literal[1, 3] | None = None
+    patch_visibility: Literal["shown", "hidden"] | None = None
     max_model_calls: int = Field(default=30, ge=1)
     max_actions: int = Field(default=80, ge=1)
     solver_seconds: int = Field(default=900, ge=1, le=3600)
 
     @model_validator(mode="after")
     def candidate_selection_inputs(self):
+        if self.patch_visibility is not None:
+            if self.review != "none" or self.counterexample_candidates is not None:
+                raise ValueError("test design requires review=none and no candidate-count protocol")
+        elif self.review == "none":
+            raise ValueError("review=none requires an explicit patch visibility")
         if self.counterexample_candidates is not None and self.review != "assumption-falsification":
             raise ValueError("candidate selection requires assumption-falsification review")
         return self
@@ -104,8 +141,9 @@ def prepare(request):
         )
         if request.counterexample_candidates == 3:
             instruction = THREE_CANDIDATE_REVIEW
+    template = TEST_DESIGN_TASK if request.patch_visibility is not None else template % instruction
     prepared = mini.prepare(
-        request, instance_template=template % instruction,
+        request, instance_template=template,
         runtime_files=RUNTIME_FILES, extra_inputs=(request.frozen_patch,),
     )
     with (request.state_root / "frozen.patch").open("xb") as stream:
@@ -129,6 +167,28 @@ class FrozenEnvironment(mini.BashEnvironment):
     def freeze(self, patch):
         self.operator_command(write_file_command("/tmp/frozen.patch", patch))
         self.operator_command("git apply --check /tmp/frozen.patch && git apply /tmp/frozen.patch")
+        self._lock_source()
+        self.journal.append("review_source_frozen", {
+            "patch_hash": sha256_bytes(patch), "diff_hash": self.diff_hash,
+            "execution_user": self.execution_user,
+        })
+
+    def freeze_base(self, candidate_diff=None):
+        """Keep original source; disclose only the optional diff, never apply it."""
+        if self.operator_command("git diff --binary HEAD").stdout:
+            raise mini.OperationalStop("test design requires unchanged original source")
+        if candidate_diff is not None:
+            self.operator_command(write_file_command("/tmp/candidate.patch", candidate_diff))
+            self.operator_command("chmod 444 /tmp/candidate.patch")
+        self._lock_source()
+        self.journal.append("test_design_source_frozen", {
+            "source": "original", "diff_hash": self.diff_hash,
+            "candidate_visible": candidate_diff is not None,
+            "candidate_diff_hash": sha256_bytes(candidate_diff) if candidate_diff else None,
+            "execution_user": self.execution_user,
+        })
+
+    def _lock_source(self):
         self.diff_hash = sha256_bytes(self.operator_command("git diff --binary HEAD").stdout)
         self.operator_command(
             'test -z "$(find /testbed -xdev \\( -type f -o -type d \\) '
@@ -142,10 +202,6 @@ class FrozenEnvironment(mini.BashEnvironment):
         )
         self.execution_user = "65534:65534"
         self.verify_frozen()
-        self.journal.append("review_source_frozen", {
-            "patch_hash": sha256_bytes(patch), "diff_hash": self.diff_hash,
-            "execution_user": self.execution_user,
-        })
 
     def verify_frozen(self):
         self.operator_command(
@@ -156,20 +212,23 @@ class FrozenEnvironment(mini.BashEnvironment):
         if sha256_bytes(self.operator_command("git diff --binary HEAD").stdout) != self.diff_hash:
             raise mini.OperationalStop("fixed public patch changed during review")
 
-    def capture_probe(self):
+    def capture_file(self, path):
         script = (
             "import base64,json; from pathlib import Path; "
-            "p=Path('/tmp/review/probe.py'); "
+            f"p=Path({path!r}); "
             "print(json.dumps(base64.b64encode(p.read_bytes()).decode('ascii') "
             "if p.is_file() else None))"
         )
         encoded = json.loads(self.operator_command("python -c " + shlex.quote(script)).stdout)
         return base64.b64decode(encoded) if encoded is not None else None
 
+    def capture_probe(self):
+        return self.capture_file("/tmp/review/probe.py")
 
-def assess_probe(request, row, probe):
+
+def assess_probe(request, row, probe, *, original=False):
     """Replay only the agent-authored public probe, after the reviewer is gone."""
-    root = request.state_root / "public-replay"
+    root = request.state_root / ("original-replay" if original else "public-replay")
     root.mkdir(exist_ok=False)
     journal = DevJournal(root, "run_dev_reviewreplay")
     env = None
@@ -177,8 +236,15 @@ def assess_probe(request, row, probe):
         env = FrozenEnvironment(row, root, ExecutionDeadline.from_remaining(180),
                                 lifetime_seconds=210)
         mini.check_environment(env, root)
-        env.freeze((request.state_root / "frozen.patch").read_bytes())
+        if original:
+            env.freeze_base()
+        else:
+            env.freeze((request.state_root / "frozen.patch").read_bytes())
         env.operator_command(write_file_command("/tmp/review/probe.py", probe))
+        journal.append("public_probe_dispatch_started", {
+            "action_id": "probe_1", "input_hash": sha256_bytes(probe),
+            "source": "original" if original else "candidate",
+        })
         try:
             outcome = env.operator_command("python /tmp/review/probe.py")
             code, output = 0, outcome.stdout
@@ -188,6 +254,7 @@ def assess_probe(request, row, probe):
         with (root / "probe-output.txt").open("xb") as stream:
             stream.write(output)
         result = {"status": "EXECUTED", "exit_code": code,
+                  "source": "original" if original else "candidate",
                   "output_hash": sha256_bytes(output), "probe_hash": sha256_bytes(probe),
                   "defect_assessment": "PENDING_PUBLIC_EVIDENCE_REVIEW"}
         journal.append("public_probe_replayed", result)
@@ -218,12 +285,19 @@ def solve(request, Agent, config, row, text, client=None):
         "review_origin": "scripted_mock" if request.provider == "mock" else "agent_review",
         "frozen_patch_hash": request.frozen_patch_hash,
     }
+    visibility = request.patch_visibility
+    if visibility is not None:
+        result.update(patch_visibility=visibility, design_source="original", report="NOT_CAPTURED")
     with journal.execution_lock():
         try:
             env = FrozenEnvironment(row, root, deadline, max_actions=request.max_actions,
                                     lifetime_seconds=request.solver_seconds + 30)
             mini.check_environment(env, root)
-            env.freeze((root / "frozen.patch").read_bytes())
+            if visibility is None:
+                env.freeze((root / "frozen.patch").read_bytes())
+            else:
+                disclosed = (root / "frozen.patch").read_bytes() if visibility == "shown" else None
+                env.freeze_base(disclosed)
             agent = Agent(model, env, **config["agent"])
             answer = agent.run(text)
             result["terminal"] = answer.get("exit_status")
@@ -241,11 +315,23 @@ def solve(request, Agent, config, row, text, client=None):
                     stream.write(probe)
                 result["probe"] = "CAPTURED"
                 result["probe_hash"] = sha256_bytes(probe)
+            if visibility is not None:
+                report = env.capture_file("/tmp/review/report.txt")
+                if report is not None:
+                    with (root / "design-report.txt").open("xb") as stream:
+                        stream.write(report)
+                    result.update(report="CAPTURED", report_hash=sha256_bytes(report))
+                journal.append("test_design_artifacts_frozen", {
+                    "probe_hash": result.get("probe_hash"),
+                    "report_hash": result.get("report_hash"), "submitted": result["submitted"],
+                })
             env.cleanup()
             if probe is not None:
                 journal.append("review_public_evaluation_started", {
                     "probe_hash": result["probe_hash"], "submitted": result["submitted"],
                 })
+                if visibility is not None:
+                    result["original_replay"] = assess_probe(request, row, probe, original=True)
                 result["public_replay"] = assess_probe(request, row, probe)
         except ExecutionDeadlineExceeded:
             result["terminal"] = "SolverDeadline"

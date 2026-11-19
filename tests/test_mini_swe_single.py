@@ -192,22 +192,25 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
     env.cleanup.assert_not_called()
 
 
-@pytest.mark.parametrize("review,candidates", [
-    (None, None), ("branch-contract", None), ("assumption-falsification", None),
-    ("fixed-assumption", 1), ("fixed-assumption", 3),
+@pytest.mark.parametrize("review,candidates,visibility", [
+    (None, None, None), ("branch-contract", None, None),
+    ("assumption-falsification", None, None),
+    ("fixed-assumption", 1, None), ("fixed-assumption", 3, None),
+    ("none", None, "shown"), ("none", None, "hidden"),
 ])
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
-    tmp_path, monkeypatch, review, candidates,
+    tmp_path, monkeypatch, review, candidates, visibility,
 ):
     selected_review = "assumption-falsification" if candidates else review
     req = request(tmp_path, **({"review": selected_review} if selected_review else {}))
     prepare = mini.prepare
-    if candidates:
+    if candidates or visibility:
         patch = tmp_path / "candidate.patch"
         patch.write_bytes(b"PUBLIC CANDIDATE PATCH")
         req = fixed_review.ReviewRequest.model_validate(req.model_dump() | {
             "frozen_patch": patch, "frozen_patch_hash": mini.sha256_bytes(patch.read_bytes()),
             "counterexample_candidates": candidates,
+            "patch_visibility": visibility,
         })
         prepare = fixed_review.prepare
     public = load_public_task(req.task)
@@ -240,7 +243,7 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     assert Agent == "UPSTREAM_AGENT" and config["agent"]["system_template"] == "UPSTREAM"
     assert public.issue.description in text and "PRIVATE_SENTINEL" not in text
     assert "PRIVATE_SENTINEL" not in json.dumps(config)
-    instruction = {None: "", "branch-contract": mini.BRANCH_CONTRACT_REVIEW,
+    instruction = {None: "", "none": "", "branch-contract": mini.BRANCH_CONTRACT_REVIEW,
                    "assumption-falsification": mini.ASSUMPTION_REVIEW}[selected_review]
     expected_prompt = "{{task}}" + ("\n\n" + instruction if selected_review else "")
     if candidates:
@@ -249,6 +252,10 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
         expected_prompt = fixed_review.REVIEW_TASK.replace(
             "<review_instruction>", fixed_review.ONE_CASE_PROTOCOL + "\n<review_instruction>",
         ) % instruction
+        assert (req.state_root / "frozen.patch").read_bytes() == patch.read_bytes()
+    if visibility:
+        expected_prompt = fixed_review.TEST_DESIGN_TASK
+        assert "PUBLIC CANDIDATE PATCH" not in text + json.dumps(config)
         assert (req.state_root / "frozen.patch").read_bytes() == patch.read_bytes()
     assert config["agent"]["instance_template"] == expected_prompt
     manifest = json.loads((req.state_root / "manifest.json").read_text(encoding="utf-8"))

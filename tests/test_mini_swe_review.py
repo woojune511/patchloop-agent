@@ -44,7 +44,7 @@ def test_review_cleans_solver_before_public_replay_and_never_grades_native(
     (root / "frozen.patch").write_bytes(b"PUBLIC PATCH")
     req = SimpleNamespace(state_root=root, solver_seconds=120, provider="mock",
                           mock_commands=["true"], max_actions=5,
-                          frozen_patch_hash=sha256_bytes(b"PUBLIC PATCH"))
+                          frozen_patch_hash=sha256_bytes(b"PUBLIC PATCH"), patch_visibility=None)
     events = []
 
     class Environment:

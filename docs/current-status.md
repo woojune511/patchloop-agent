@@ -4,12 +4,12 @@ Updated: 2026-11-19. Source owns behavior; historical reports are evidence, not 
 
 ## Active decision
 
-Pause new experiments and research harness differences first, as requested on
-2026-11-19. The [first GPT-5.4 research review](history/2026-11-19-gpt54-harness-research.md)
-identifies independent validation and Codex execution/context management as reading
-priorities. The [icat follow-up](history/2026-11-19-icat-validation-research.md) finds
-public implementation and Sonnet component comparisons, but does not establish a
-GPT-5.4 isolation effect. No policy change or paid run is selected.
+Prepare the user-selected [patch-visibility diagnostic](history/2026-11-19-mini-patch-visibility.md).
+Both agents design tests on the original source; only A receives the fixed public
+candidate diff. Freeze tests before isolated original/candidate replay. This follows
+the [icat research](history/2026-11-19-icat-validation-research.md), but does not copy
+its multi-agent scaffold. Preparation is authorized; the exact new paid scope is
+awaiting approval. No solving-policy change is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -58,15 +58,16 @@ and feedback into repair are the remaining structural differences to understand.
 Broader LoopsBench results use mixed effort settings. These findings are not local
 performance reproductions or an isolated GPT-5.4 causal effect.
 
-The active question is whether our failures reflect biased verification, weak
-contract understanding, or insufficient useful work within the budget. Read the
-relevant implementation and matched evaluation conditions before selecting another
-intervention. Complexity and higher reported scores alone are not adoption grounds.
+The active question is whether candidate-diff exposure changes valid defect discovery
+when source state, prompt and limits are held fixed. The known SQLFluff patch is a
+small diagnostic, not an unseen sample or a repair-gain experiment. Diff can supply
+useful localization as well as bias; neither mechanism is assumed in advance.
 
-Prior runtime validation: 51 focused checks, 1,322 fast checks (one skip), Ruff and
-isolated scripted review replay passed. This research changes documentation only.
-Scripted replay is integration evidence, not autonomous review quality. The earlier
-intermittent legacy transaction failure remains unfixed.
+Visibility preparation: 49 focused checks, six documentation checks, Ruff and
+1,339 fast checks (one skip) passed. Scripted A/B confirmed original-only design,
+the intended diff disclosure, frozen capture and isolated original/candidate replay.
+This is integration evidence, not autonomous review quality. The earlier intermittent
+legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 

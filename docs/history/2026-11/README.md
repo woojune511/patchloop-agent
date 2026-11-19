@@ -9,3 +9,4 @@
 - [One versus three counterexample candidates](../2026-11-19-mini-candidates.md)
 - [GPT-5.4 harness research and comparison limits](../2026-11-19-gpt54-harness-research.md)
 - [icat validation isolation and component evidence](../2026-11-19-icat-validation-research.md)
+- [Patch visibility during original-source test design](../2026-11-19-mini-patch-visibility.md)

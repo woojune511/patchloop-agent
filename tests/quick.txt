@@ -1,6 +1,7 @@
 tests/test_dev_contracts.py
 tests/test_mini_swe_single.py
 tests/test_mini_swe_review.py
+tests/test_mini_swe_visibility.py
 tests/test_hypothesis_pair.py::test_same_budget_baseline_and_independent_samples_deliver_observation
 tests/test_first_reproduction_description.py
 tests/test_probe_signature_contract.py
