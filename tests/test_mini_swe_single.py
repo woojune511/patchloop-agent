@@ -192,14 +192,16 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
     env.cleanup.assert_not_called()
 
 
-@pytest.mark.parametrize("review,candidates,visibility", [
-    (None, None, None), ("branch-contract", None, None),
-    ("assumption-falsification", None, None),
-    ("fixed-assumption", 1, None), ("fixed-assumption", 3, None),
-    ("none", None, "shown"), ("none", None, "hidden"),
+@pytest.mark.parametrize("review,candidates,visibility,strategy", [
+    (None, None, None, None), ("branch-contract", None, None, None),
+    ("assumption-falsification", None, None, None),
+    ("fixed-assumption", 1, None, None), ("fixed-assumption", 3, None, None),
+    ("none", None, "shown", None), ("none", None, "hidden", None),
+    ("none", None, "shown", "standard"), ("none", None, "shown", "contract-transfer"),
+    ("none", None, "hidden", "standard"), ("none", None, "hidden", "contract-transfer"),
 ])
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
-    tmp_path, monkeypatch, review, candidates, visibility,
+    tmp_path, monkeypatch, review, candidates, visibility, strategy,
 ):
     selected_review = "assumption-falsification" if candidates else review
     req = request(tmp_path, **({"review": selected_review} if selected_review else {}))
@@ -210,7 +212,7 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
         req = fixed_review.ReviewRequest.model_validate(req.model_dump() | {
             "frozen_patch": patch, "frozen_patch_hash": mini.sha256_bytes(patch.read_bytes()),
             "counterexample_candidates": candidates,
-            "patch_visibility": visibility,
+            "patch_visibility": visibility, "test_design_strategy": strategy,
         })
         prepare = fixed_review.prepare
     public = load_public_task(req.task)
@@ -255,11 +257,21 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
         assert (req.state_root / "frozen.patch").read_bytes() == patch.read_bytes()
     if visibility:
         expected_prompt = fixed_review.TEST_DESIGN_TASK
+        if strategy:
+            protocol = fixed_review.TWO_CASE_DESIGN_PROTOCOL
+            if strategy == "contract-transfer":
+                protocol += "\n" + fixed_review.CONTRACT_TRANSFER_INSTRUCTION
+            expected_prompt = expected_prompt.replace(
+                "\nYou have an offline bash environment.",
+                "\n" + protocol + "\nYou have an offline bash environment.",
+            )
         assert "PUBLIC CANDIDATE PATCH" not in text + json.dumps(config)
         assert (req.state_root / "frozen.patch").read_bytes() == patch.read_bytes()
     assert config["agent"]["instance_template"] == expected_prompt
     manifest = json.loads((req.state_root / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["request"]["review"] == (selected_review or "none")
+    if visibility:
+        assert manifest["request"]["test_design_strategy"] == strategy
     if candidates:
         assert manifest["request"]["counterexample_candidates"] == candidates
         assert manifest["request"]["frozen_patch_hash"] == req.frozen_patch_hash

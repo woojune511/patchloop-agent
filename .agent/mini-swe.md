@@ -138,3 +138,16 @@ Known call limits may preserve a draft; they never synthesize report submission.
 Both exit codes require public-oracle review; original failures can be the initial
 bug, and setup errors are not defect discoveries. Native grading remains NOT_RUN.
 The fixed-patch review behavior above remains the default when visibility is omitted.
+
+Within original-source design, optional `test_design_strategy=standard|contract-transfer`
+adds a common budget of one normal control and one new input/configuration. Both
+record and print the exact cases, public expectations and evidence before running a
+new input, retain that selection, and report both assertion outcomes. Source reads,
+existing public tests and setup-only corrections remain allowed. This is a prompt
+protocol audited from actions; no new shell filter or automatic completion gate.
+`standard` keeps the existing test-design instruction with that shared budget.
+`contract-transfer` additionally asks the agent to extract a public test's rule,
+combine its applicable conditions with an issue-related input form, and connect the
+derived expectation to an assertion. It contains no task-specific hint. Omitting
+the field preserves the unrestricted focused-check design above. The field requires
+explicit `patch_visibility`; visibility must be held fixed when comparing strategies.

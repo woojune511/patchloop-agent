@@ -1,15 +1,15 @@
 # Current status
 
-Updated: 2026-11-19. Source owns behavior; historical reports are evidence, not a queue.
+Updated: 2026-11-20. Source owns behavior; historical reports are evidence, not a queue.
 
 ## Active decision
 
-Keep full-solving `review=none`. The completed
-[patch-visibility diagnostic](history/2026-11-19-mini-patch-visibility.md) found no
-additional defect-discovery benefit from hiding the candidate diff in one selected
-SQLFluff case. Both agents designed tests on original source, reproduced the reported
-bug, and missed the fixed candidate's known regression. The USD2 allocation is closed
-at USD1.5613055; no further paid run or policy change is selected.
+Prepare the user-selected [public-rule test construction comparison](history/2026-11-20-mini-contract-transfer.md).
+Hold the SQLFluff candidate, original-source design, diff disclosure and resource
+limits fixed. Compare the existing instruction with a generic rule-to-new-input
+instruction; both receive the same two-case budget. Preparation passed 61 focused/
+documentation checks, 1,345 fast checks (one skip), Ruff and scripted isolated replay.
+The exact new paid allocation awaits approval. Keep full-solving `review=none`.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash

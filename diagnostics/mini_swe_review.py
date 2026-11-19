@@ -104,6 +104,30 @@ without other files you created. Do not modify repository files or permissions.
 Submit a report, not a source patch. To finish, run:
 echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat /tmp/review/report.txt
 """
+TWO_CASE_DESIGN_PROTOCOL = """Common case budget:
+You may read source and run existing public tests. Select exactly two semantic cases:
+one normal control supported by an existing public test, and one newly constructed
+input/configuration. Before executing any newly constructed input against task code,
+save /tmp/review/selection.txt and print its complete contents: both exact inputs and
+configurations, expected results, and public evidence. Do not replace this selection
+after execution. Do not execute other new semantic cases or parameter sweeps.
+You may correct setup errors and rerun the same selected cases without changing
+their semantic inputs or expected results. The final self-contained probe must run
+both cases and report their assertion outcomes separately even if one fails. Include
+the pre-execution selection in the report. If a justified case cannot be constructed,
+report the limitation instead of inventing an expectation.
+"""
+CONTRACT_TRANSFER_INSTRUCTION = """Test construction instruction:
+Choose one behavioral rule from related existing public tests for the affected
+component that is not already checked by the issue reproduction alone. Record the
+source location, the rule's applicability conditions, and its expected result.
+Apply that rule to a new input form relevant to this issue instead of copying the
+existing test input. Check that the applicability conditions still hold for this
+combination, and derive its expected result before execution. Express that result
+as an assertion in the selected new case, alongside the selected normal control.
+Do not generalize beyond the public evidence. Show the connection from the existing
+rule through the new input and conditions to the executable assertion in the report.
+"""
 
 
 class ReviewRequest(mini.MiniRequest):
@@ -112,12 +136,15 @@ class ReviewRequest(mini.MiniRequest):
     review: Literal["none", "branch-contract", "assumption-falsification"] = "branch-contract"
     counterexample_candidates: Literal[1, 3] | None = None
     patch_visibility: Literal["shown", "hidden"] | None = None
+    test_design_strategy: Literal["standard", "contract-transfer"] | None = None
     max_model_calls: int = Field(default=30, ge=1)
     max_actions: int = Field(default=80, ge=1)
     solver_seconds: int = Field(default=900, ge=1, le=3600)
 
     @model_validator(mode="after")
     def candidate_selection_inputs(self):
+        if self.test_design_strategy is not None and self.patch_visibility is None:
+            raise ValueError("test-design strategy requires original-source design")
         if self.patch_visibility is not None:
             if self.review != "none" or self.counterexample_candidates is not None:
                 raise ValueError("test design requires review=none and no candidate-count protocol")
@@ -141,7 +168,18 @@ def prepare(request):
         )
         if request.counterexample_candidates == 3:
             instruction = THREE_CANDIDATE_REVIEW
-    template = TEST_DESIGN_TASK if request.patch_visibility is not None else template % instruction
+    if request.patch_visibility is not None:
+        template = TEST_DESIGN_TASK
+        if request.test_design_strategy is not None:
+            protocol = TWO_CASE_DESIGN_PROTOCOL
+            if request.test_design_strategy == "contract-transfer":
+                protocol += "\n" + CONTRACT_TRANSFER_INSTRUCTION
+            template = template.replace(
+                "\nYou have an offline bash environment.",
+                "\n" + protocol + "\nYou have an offline bash environment.",
+            )
+    else:
+        template = template % instruction
     prepared = mini.prepare(
         request, instance_template=template,
         runtime_files=RUNTIME_FILES, extra_inputs=(request.frozen_patch,),
