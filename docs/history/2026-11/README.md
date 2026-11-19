@@ -17,3 +17,4 @@
 - [Follow-up audit of preservation case selection](../2026-11-20-mini-preservation-selection.md)
 - [Direct replay of the explored Delimited case](../2026-11-20-mini-preservation-replay.md)
 - [Fixed candidate pool comparison and timeout](../2026-11-20-mini-selection-ab.md)
+- [Branch-first selection from the frozen pool](../2026-11-20-mini-selection-b-followup.md)

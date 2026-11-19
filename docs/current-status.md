@@ -15,9 +15,12 @@ The [operator replay](history/2026-11-20-mini-preservation-replay.md) turned one
 explored input into a preservation assertion. It passed on original and failed on
 the fixed patch, confirming a regression missed by the submitted probe. The replay
 used zero model calls. The live allocation closed at USD0.765551.
-The [fixed pool comparison](history/2026-11-20-mini-selection-ab.md) reproduced
-the Snowflake choice under A and stopped at B's response timeout. The branch-first
-condition has no observed choice, so its effect remains unresolved.
+The [fixed pool follow-up](history/2026-11-20-mini-selection-b-followup.md) completed
+B after the original timeout. A's Snowflake case passed both replays and missed
+the edited returns. B chose the previously explored `bar ; ;` input and reached
+the changed return, with a match length of zero on original and two on candidate.
+This supports the selection instruction for this pool and patch. Repeatability
+and repair gains remain unestablished.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -84,9 +87,11 @@ The [selection audit](history/2026-11-20-mini-preservation-selection.md) found d
 grammar inputs with expected-rejection potential in the pre-selection context. The
 reviewer submitted the exact public SQL case without recording a comparison against
 those inputs. For `bar . bar . .`, the operator measured match length zero on
-original and four on candidate with `allow_trailing=False`. The open question is how
-to select and justify such an assertion within the case budget. Causal discovery
-advantage, repair gain and generalization remain unestablished.
+original and four on candidate with `allow_trailing=False`. The completed fixed pool
+follow-up shows one model selection with the same kind of preservation check.
+The open question is whether the selection instruction transfers beyond this pool
+and patch. Causal discovery advantage, repair gain and generalization remain
+unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
@@ -98,10 +103,10 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid scopes are closed. The fixed pool comparison settled USD0.150760 for A.
-B timed out after dispatch and its cost is unknown. Unused reservations and prior
-allocations do not authorize another attempt. Live work needs an exact
-task/model/credential/repeat/cap scope.
+All paid scopes are closed. The fixed pool comparison settled USD0.150760 for A
+and USD0.1534025 for the B follow-up. The initial B timed out after dispatch and
+its cost is unknown. Unused reservations and prior allocations do not authorize
+another attempt. Live work needs an exact task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 
