@@ -65,8 +65,16 @@ cannot import the original base due to NumPy 2 incompatibility.
 
 The fixed-patch success remains local; full-solve evidence does not support adopting
 the instruction. Retain the minimal baseline. Selecting checks that exercise the
-conditions altered by a patch remains unresolved; no further wording revision,
-planner, memory, submission gate or paid experiment is selected.
+conditions altered by a patch remains unresolved.
+
+The user requested a small [candidate-selection diagnostic](history/2026-11-19-mini-candidates.md).
+Freeze the latest SQLFluff B patch and compare the existing one-assumption review
+with three distinct candidate assumptions followed by selection of one. Both record
+their choice before executing one new case. This separates observable candidate
+coverage from selection, without new tools or a finish gate. Preparation is complete:
+focused checks, Ruff, 1,322 fast checks (one skip), isolated scripted review replay
+and the original-source public control passed. The proposed USD2 scope is not
+authorized. No baseline policy is adopted.
 
 Runtime validation: 60 focused checks, 1,320 fast checks (one skip), Ruff and real
 isolated mock smoke passed. The earlier legacy transaction test failure did not

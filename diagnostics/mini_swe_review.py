@@ -12,7 +12,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from diagnostics import mini_swe as mini
 from patchloop.artifacts import ArtifactStore
@@ -23,6 +23,31 @@ from patchloop.util import sha256_bytes
 
 RUNTIME_FILES = (*mini.RUNTIME_FILES, "diagnostics/mini_swe_review.py")
 ASSUMPTION_REVIEW = mini.ASSUMPTION_REVIEW
+THREE_CANDIDATE_REVIEW = (
+    "Before submitting, select one changed operation or branch most likely to be wrong. "
+    "State three distinct assumptions that must hold for that change to be correct. "
+    "For each, trace the paths and state changes leading to that point, and construct "
+    "an input that could falsify the assumption. Establish each expected result from "
+    "public requirements, source and existing tests before executing any new check. "
+    "Input variants testing the same assumption count as one candidate. Select one "
+    "candidate whose assumption is not already covered and whose failure would change "
+    "the proposed fix, explain your selection, and express its expected result as an "
+    "assertion. If the check reveals a defect, revise the patch and rerun the affected "
+    "checks. Keep the review focused on the actual changes."
+)
+ONE_CASE_PROTOCOL = """Counterexample selection protocol:
+You may read source and run existing public tests. Before executing any newly
+constructed input against task code, write /tmp/review/selection.txt and print its
+complete contents. For every candidate requested by the review instruction, record
+the changed operation, necessary assumption, exact input and configuration,
+expected result, and public source or test basis. Identify the selected candidate.
+Execute only that one new counterexample case in /tmp/review/probe.py: one input
+and configuration, with no parameter sweep or alternative cases. You may correct
+setup errors and rerun that same case without changing its semantic input or
+expected result. Do not replace the selection record after execution. Include the
+selection and outcome in your final report. These limits apply equally whether
+the selected case passes or fails.
+"""
 REVIEW_TASK = """<public_task>
 {{task}}
 </public_task>
@@ -54,9 +79,16 @@ class ReviewRequest(mini.MiniRequest):
     frozen_patch: Path
     frozen_patch_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     review: Literal["branch-contract", "assumption-falsification"] = "branch-contract"
+    counterexample_candidates: Literal[1, 3] | None = None
     max_model_calls: int = Field(default=30, ge=1)
     max_actions: int = Field(default=80, ge=1)
     solver_seconds: int = Field(default=900, ge=1, le=3600)
+
+    @model_validator(mode="after")
+    def candidate_selection_inputs(self):
+        if self.counterexample_candidates is not None and self.review != "assumption-falsification":
+            raise ValueError("candidate selection requires assumption-falsification review")
+        return self
 
 
 def prepare(request):
@@ -65,8 +97,15 @@ def prepare(request):
         raise ValueError("frozen public patch hash mismatch")
     instruction = (mini.BRANCH_CONTRACT_REVIEW if request.review == "branch-contract"
                    else ASSUMPTION_REVIEW)
+    template = REVIEW_TASK
+    if request.counterexample_candidates is not None:
+        template = template.replace(
+            "<review_instruction>", ONE_CASE_PROTOCOL + "\n<review_instruction>",
+        )
+        if request.counterexample_candidates == 3:
+            instruction = THREE_CANDIDATE_REVIEW
     prepared = mini.prepare(
-        request, instance_template=REVIEW_TASK % instruction,
+        request, instance_template=template % instruction,
         runtime_files=RUNTIME_FILES, extra_inputs=(request.frozen_patch,),
     )
     with (request.state_root / "frozen.patch").open("xb") as stream:

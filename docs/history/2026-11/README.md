@@ -6,3 +6,4 @@
 - [Fixed-patch counterexample selection comparison](../2026-11-19-mini-fixed-review.md)
 - [Fresh-solve review comparison](../2026-11-19-mini-fresh-review.md)
 - [Frozen review instructions on a new task](../2026-11-19-mini-review-transfer.md)
+- [One versus three counterexample candidates](../2026-11-19-mini-candidates.md)

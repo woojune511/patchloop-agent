@@ -12,6 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from diagnostics import mini_swe as mini
+from diagnostics import mini_swe_review as fixed_review
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root
@@ -191,11 +192,24 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
     env.cleanup.assert_not_called()
 
 
-@pytest.mark.parametrize("review", [None, "branch-contract", "assumption-falsification"])
+@pytest.mark.parametrize("review,candidates", [
+    (None, None), ("branch-contract", None), ("assumption-falsification", None),
+    ("fixed-assumption", 1), ("fixed-assumption", 3),
+])
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
-    tmp_path, monkeypatch, review,
+    tmp_path, monkeypatch, review, candidates,
 ):
-    req = request(tmp_path, **({"review": review} if review else {}))
+    selected_review = "assumption-falsification" if candidates else review
+    req = request(tmp_path, **({"review": selected_review} if selected_review else {}))
+    prepare = mini.prepare
+    if candidates:
+        patch = tmp_path / "candidate.patch"
+        patch.write_bytes(b"PUBLIC CANDIDATE PATCH")
+        req = fixed_review.ReviewRequest.model_validate(req.model_dump() | {
+            "frozen_patch": patch, "frozen_patch_hash": mini.sha256_bytes(patch.read_bytes()),
+            "counterexample_candidates": candidates,
+        })
+        prepare = fixed_review.prepare
     public = load_public_task(req.task)
     config = req.upstream / "upstream/src/minisweagent/config/benchmarks/swebench.yaml"
     config.parent.mkdir(parents=True)
@@ -222,22 +236,32 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
         return SimpleNamespace(stdout=b"")
 
     monkeypatch.setattr(mini, "command", run_command)
-    Agent, config, row, text = mini.prepare(req)
+    Agent, config, row, text = prepare(req)
     assert Agent == "UPSTREAM_AGENT" and config["agent"]["system_template"] == "UPSTREAM"
     assert public.issue.description in text and "PRIVATE_SENTINEL" not in text
     assert "PRIVATE_SENTINEL" not in json.dumps(config)
     instruction = {None: "", "branch-contract": mini.BRANCH_CONTRACT_REVIEW,
-                   "assumption-falsification": mini.ASSUMPTION_REVIEW}[review]
-    expected_prompt = "{{task}}" + ("\n\n" + instruction if review else "")
+                   "assumption-falsification": mini.ASSUMPTION_REVIEW}[selected_review]
+    expected_prompt = "{{task}}" + ("\n\n" + instruction if selected_review else "")
+    if candidates:
+        instruction = (mini.ASSUMPTION_REVIEW if candidates == 1
+                       else fixed_review.THREE_CANDIDATE_REVIEW)
+        expected_prompt = fixed_review.REVIEW_TASK.replace(
+            "<review_instruction>", fixed_review.ONE_CASE_PROTOCOL + "\n<review_instruction>",
+        ) % instruction
+        assert (req.state_root / "frozen.patch").read_bytes() == patch.read_bytes()
     assert config["agent"]["instance_template"] == expected_prompt
     manifest = json.loads((req.state_root / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["request"]["review"] == (review or "none")
+    assert manifest["request"]["review"] == (selected_review or "none")
+    if candidates:
+        assert manifest["request"]["counterexample_candidates"] == candidates
+        assert manifest["request"]["frozen_patch_hash"] == req.frozen_patch_hash
     assert manifest["config_hash"] == mini.sha256_json(config)
     assert Path(row["native_row"]).parent == req.state_root / "evaluation"
     assert Path(row["native_row"]).read_bytes() == req.native_row.read_bytes()
     assert row["image"] == "sha256:pinned"
     with pytest.raises(ValueError, match="fresh state root"):
-        mini.prepare(req)
+        prepare(req)
 
 
 def test_repository_state_root_is_rejected_before_any_container_or_provider(tmp_path, monkeypatch):

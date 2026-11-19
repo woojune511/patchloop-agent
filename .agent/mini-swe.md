@@ -114,3 +114,14 @@ isolated container with the same frozen patch. Nonzero exit is raw evidence, not
 defect verdict: setup errors and invalid oracles must be rejected during public
 evidence review. Native grading is NOT_RUN because the candidate is unchanged.
 Scripted smoke reaches this separate public replay and is not agent-quality evidence.
+
+For the opt-in candidate-selection diagnostic, `counterexample_candidates=1` or `3`
+requires `review=assumption-falsification`. Both add the same instruction to record
+and print candidate assumptions, exact inputs, public expected results and the
+selection before running one new counterexample case. Three candidates must test
+distinct assumptions; the reviewer selects one. Existing public tests and setup
+corrections for the same selected case remain allowed. This is a prompt-level
+protocol audited from public actions, not a new tool or execution gate. Violations
+limit interpretation and are not silently treated as matched check budgets.
+Omitting the field preserves the prior review workflow. The full-solving default
+and its review options are unchanged.
