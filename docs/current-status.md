@@ -15,6 +15,9 @@ The [operator replay](history/2026-11-20-mini-preservation-replay.md) turned one
 explored input into a preservation assertion. It passed on original and failed on
 the fixed patch, confirming a regression missed by the submitted probe. The replay
 used zero model calls. The live allocation closed at USD0.765551.
+The [fixed pool comparison](history/2026-11-20-mini-selection-ab.md) reproduced
+the Snowflake choice under A and stopped at B's response timeout. The branch-first
+condition has no observed choice, so its effect remains unresolved.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -95,8 +98,9 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid allocations, including the preservation diagnostic's USD1 scope, are closed.
-Its unused USD0.234449 does not authorize another attempt. Live work needs an exact
+All paid scopes are closed. The fixed pool comparison settled USD0.150760 for A.
+B timed out after dispatch and its cost is unknown. Unused reservations and prior
+allocations do not authorize another attempt. Live work needs an exact
 task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
