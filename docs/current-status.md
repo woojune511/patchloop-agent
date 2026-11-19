@@ -4,12 +4,12 @@ Updated: 2026-11-20. Source owns behavior; historical reports are evidence, not 
 
 ## Active decision
 
-Prepare the user-selected [public-rule test construction comparison](history/2026-11-20-mini-contract-transfer.md).
-Hold the SQLFluff candidate, original-source design, diff disclosure and resource
-limits fixed. Compare the existing instruction with a generic rule-to-new-input
-instruction; both receive the same two-case budget. Preparation passed 61 focused/
-documentation checks, 1,345 fast checks (one skip), Ruff and scripted isolated replay.
-The exact new paid allocation awaits approval. Keep full-solving `review=none`.
+Keep full-solving `review=none`. The completed
+[public-rule test construction comparison](history/2026-11-20-mini-contract-transfer.md)
+found no added regression discovery on the selected SQLFluff candidate. Both arms
+reproduced the issue through different interfaces and passed the defective candidate.
+The USD2 allocation is closed at USD1.3451255. No further paid run or policy adoption
+is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -58,23 +58,24 @@ and feedback into repair are the remaining structural differences to understand.
 Broader LoopsBench results use mixed effort settings. These findings are not local
 performance reproductions or an isolated GPT-5.4 causal effect.
 
-In the visibility pair, both models received existing tests for `allow_trailing=False`
-and `min_delimiters`, but neither turned those settings into a new regression
-assertion. B reached the relevant low-level grammar while retaining
-`allow_trailing=True`. How available public contracts become discriminating test
-cases remains unresolved; information was delivered, but model understanding and
-the causal bottleneck were not established. This does not reject independent
-validation generally or measure end-to-end repair gain.
+The [visibility pair](history/2026-11-19-mini-patch-visibility.md) found no benefit
+from hiding the diff. In the subsequent rule comparison, B connected a public API
+error rule to an executable assertion, but both arms selected the same issue SQL.
+B received the existing `allow_trailing=False`/`min_delimiters` test matrix and ran
+the public grammar tests; neither probe exercised those settings. Choosing a rule
+relevant to the changed code remains unresolved. Formalizing a rule-to-assertion
+chain did not produce a discriminating regression check here; this is not a general
+rejection of independent validation or a measurement of repair gain.
 
-Visibility validation: 49 focused checks, six documentation checks, Ruff and
-1,339 fast checks (one skip) passed. Scripted A/B and the live pair confirmed
-original-only design, intended diff disclosure, frozen capture and isolated replay.
-Both live arms submitted within their limits; billing and cleanup are confirmed.
+Rule-comparison validation: 61 focused/documentation checks, Ruff and 1,345 fast
+checks (one skip) passed. Scripted and live runs confirmed original-only design,
+same diff disclosure, frozen probes and isolated replay. Both live arms retained
+their two selected cases and submitted within limits; billing and cleanup are known.
 The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid allocations, including the visibility USD2 scope, are closed.
+All paid allocations, including the rule-comparison USD2 scope, are closed.
 Unspent budget does not authorize further calls. Live work needs an exact
 task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,

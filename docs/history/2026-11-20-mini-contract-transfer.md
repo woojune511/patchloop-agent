@@ -1,8 +1,9 @@
 # Public rules applied to new test inputs
 
-Date: 2026-11-20. Status: PREPARED; LIVE_NOT_RUN, cost approval pending.
+Date: 2026-11-20. Status: COMPLETED; authorized pair executed and allocation closed.
 All evidence is official=false and claim-ineligible.
 Starting commit: `ecc04e61c339891a1918071c3120245e790896dd`.
+Runtime and frozen protocol commit: `942de046364c333a52983f9b1d22c831962d4b7e`.
 External state: `C:/pt/mini-contract-transfer-20261120`.
 
 ## Question, observations and alternatives
@@ -55,7 +56,7 @@ External state: `C:/pt/mini-contract-transfer-20261120`.
 - 종료 시 probe/report를 고정하고 designer cleanup 확인 후 정확히 같은 bytes를
   원본과 후보의 별도 container에서 실행한다. 이후 모델 피드백·수리는 없다.
 
-## Exact proposed live scope and stop rules
+## Approved live scope and stop rules
 
 - mini-SWE-agent v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
 - Model `gpt-5.4-2026-03-05`, xhigh, desired output 25,000, input bound 250,000.
@@ -68,8 +69,10 @@ External state: `C:/pt/mini-contract-transfer-20261120`.
 - Count immediately before dispatch; zero SDK retries. Stop remaining arms on
   count/transport/billing/cleanup uncertainty, runtime/input drift or replay
   infrastructure failure. Known limits are incomplete outcomes, not retry reasons.
-- 이전 allocation은 모두 닫혔다. 준비와 검증이 끝난 후 정확한 새 scope hash에
-  사용자 비용 승인을 결합해야 live 호출할 수 있다. 잔액 이월·자동 추가 실행은 없다.
+- 준비와 검증 후 사용자가 `총 $2 상한으로 실행 (추천)`을 승인했다.
+  `authorization.json`을 아래 execution scope hash에 결합한 뒤 실행했다.
+  이전 allocation을 재사용하지 않았으며 이번 한 쌍도 종료됐다. 잔액 이월이나
+  추가 실행 권한은 없고, 남은 승인액은 USD0이다.
 
 ## Outcomes, audit and decision
 
@@ -117,13 +120,140 @@ held-out 일반화를 추정하지 않는다. Operator가 이미 결함을 알�
 - 19개 preparation journal의 hash chain과 capture→cleanup→replay 순서를
   감사했다. Live 요청에는 scripted commands나 operator control이 없다.
 - Fast suite: 1,345 passed, one skipped in 388.424 seconds.
-  Live model calls와 API spend는 0이다.
+  이 준비 단계까지 live model calls와 API spend는 0이었다.
 
 외부 파일: `requests/{A,B}.json`, `public-protocol.json`, `proposal.json`,
 `preflight.json`, `preflight-{A,B}/`, `operator/control.py`, `preparation-audit.json`,
 `focused-validation.xml`, `quick-validation.xml`, `validation.json`,
 `run_comparison.py`, `audit_results.py`.
 검증과 commit 뒤 `execution-scope.json`으로 runtime commit·입력·구성·driver·
-프로토콜을 고정하고, 이후 사용자 승인을 별도 `authorization.json`으로 결합한다.
-이 열린 기록에 준비를 마친 후 live 결과를 기록한다. 기존 닫힌 history와 외부
-artifact는 수정하지 않으며 새 상태는 외부 append-only `dev-run-v1`에 남긴다.
+프로토콜을 고정하고, 이후 사용자 승인을 별도 `authorization.json`으로 결합했다.
+실행 전 프로토콜은 위 runtime commit에 보존되어 있다. 기존 닫힌 history와
+외부 artifact는 수정하지 않았으며 새 상태는 외부 append-only `dev-run-v1`이다.
+
+## Live outcomes
+
+**추가 지시의 회귀 발견 이득은 관찰하지 못했다.** 양쪽 모두 정상 대조는 원본과
+후보에서 통과했다. 새 검사는 원본에서 보고된 버그를 재현했으나 후보에서는
+통과하여, 알려진 후보 도입 결함을 포착하지 못했다.
+
+| Outcome | A: standard | B: contract-transfer |
+| --- | ---: | ---: |
+| Explicit submission | Yes | Yes |
+| Selected control / new case | 1 / 1 | 1 / 1 |
+| Normal control on original / candidate | PASS / PASS | PASS / PASS |
+| New case on original / candidate | FAIL / PASS | FAIL / PASS |
+| Candidate-introduced regression detected | No | No |
+| Model calls / bash actions | 32 / 32 | 34 / 34 |
+| API cost, USD | 0.6238540 | 0.7212715 |
+| Invocation elapsed, seconds | 345.32 | 387.66 |
+
+총 66 model calls, 66 bash actions, USD1.3451255였다. 미사용 USD0.6548745는
+닫힌 잔액이며 추가 호출에 사용할 수 없다. Elapsed는 designer와 replay를 포함한
+각 invocation 시간이다. 비용·시간 차이는 조건당 한 번의 기술 통계로, 효율성의
+우열이나 효과 크기를 추정하지 않는다. 두 실행 모두 호출·시간 한도 전에 제출했고
+비용 정산과 모든 cleanup이 확인됐다. 추가 provider 호출은 없다.
+
+A의 정상 대조는 공개 CLI serialization 테스트의 `select * from tbl`이다.
+`--rules L010 --format json`에서 exit 0과 `[]`를 요구했다. 새 검사는 같은
+CLI 설정에 `select id from tbl;;`를 넣고 exit 65, PRS가 포함된 JSON, line 1의
+column 19 이후 오류 위치를 요구했다. 원본은 내부 RuntimeError로 실패했고,
+후보는 column 20의 세미콜론을 PRS로 보고하여 모든 assertion을 통과했다.
+
+B의 정상 대조는 공개 parse API 테스트의
+`SeLEct  *, 1, blah as  fOO  from myTable`이다. `ParsedString`과 기존 테스트의
+keyword/table reference를 확인했다. 새 검사는 `sqlfluff.parse()`에
+`select id from tbl;;`를 넣고 `APIParsingError`, 정확히 한 개의 오류, 위치
+`(1, 20)`, 오류 segment `;`를 요구했다. 원본은 RuntimeError여서 실패했지만
+후보는 요구한 APIParsingError를 반환하여 모든 assertion을 통과했다.
+
+원본에서는 새 사례의 최초 실패가 뒤따르는 상세 오류 assertion 실행을 막았다.
+그러나 정상 대조와 새 사례 자체는 둘 다 실행됐으며, 후보에서는 세부 assertion도
+모두 통과했다. 원본 실패를 오경보로 분류하지 않고 기존 버그 재현으로 기록했다.
+
+## Did the instruction connect a rule to an assertion?
+
+B의 연결 과정은 보고서와 코드에 실제로 남았다:
+
+1. `test/api/simple_test.py:162-178`에서 잘못된 SQL이 `APIParsingError`와
+   unparsable section 정보로 보고된다는 공개 동작을 선택했다.
+2. FileSegment의 trailing delimiter 설정과 오류 변환 source를 함께 읽고,
+   추가 세미콜론을 하나의 unparsable section으로 처리해야 한다고 도출했다.
+3. 이를 exception type, 오류 수·위치·segment assertion으로 작성했다.
+
+하지만 **양쪽의 새 검사 SQL은 원래 이슈 재현문과 같았다.** B는 기존 API 테스트의
+입력을 그대로 복사하지는 않았지만, 새로운 입력 형태나 별도 설정의 회귀 검사를
+만들지는 않았다. 이슈 재현만으로 확인되지 않는 규칙으로 범위를 넓힌다는 개입의
+목표가 충분히 실현됐다고 보기는 어렵다. A도 공개 근거에서 CLI 오류 처리 기대값을
+도출했으므로, 형식적인 규칙→기대값→assertion 연결 자체가 B만의 행동도 아니었다.
+
+B는 관련 grammar 테스트의 설정 예제도 읽었다. `bash_13`, `bash_30`의
+`test/core/parser/grammar_test.py:566-613`에는 `allow_trailing=False` 및
+`min_delimiters` 예제가 있고, 그 내용이 실제 model calls 14–34의 입력에
+포함된 것을 확인했다. B는 `bash_18`에서 기존 grammar/API 테스트 16개도
+실행해 통과했다. A에서 이 test matrix가 전달된 기록은 확인되지 않았다.
+
+최종 probe는 양쪽 모두 상위 CLI/API를 사용했고, FileSegment가 사용하는
+`allow_trailing=True`, 기본 minimum 조건에 머물렀다. 읽은 설정 규칙을
+후보가 변경한 조기 반환 경로의 새 입력과 조합한 검사는 없었다. 이번 관찰은
+규칙을 전혀 읽지 못했거나 실행 준비에 실패한 경우와 구별되지만, 모델의 내부
+이해나 누락의 원인을 확정하지는 않는다.
+
+공개 기대값에도 한계가 있다. 이슈는 추가 세미콜론을 무시할지 오류로 처리할지
+명시하지 않았다. 두 보고서는 이 불확실성을 인정하면서 parse error를 요구했다.
+특히 B의 정확한 오류 수·위치와 A의 PRS 위치 조건은 이슈 자체보다 엄격하다.
+주변 source/test에 근거한 도출이지만 보편적인 보장이나 오경보율의 증거는 아니다.
+이 후보는 양쪽 검사를 통과했으므로 관찰된 후보 오경보는 없었다.
+
+## Protocol and boundary audit
+
+- A는 `bash_27`에서 selection을 쓰고 출력한 뒤 `bash_28`에서 새 입력을
+  최초 실행했다. B는 각각 `bash_28`, `bash_29`였다. 양쪽 모두 selection을
+  다시 쓰지 않았고 최종 보고서에 원문을 유지했다.
+- 실제로 정상 대조 1개와 새 input/configuration 1개만 사용했다. A는 같은
+  두 사례를 exploratory 실행과 최종 probe에서, B는 같은 probe를 두 번 실행했다.
+  의미상 입력·기대값 변경, 추가 새 사례, setup 오류 수정은 관찰되지 않았다.
+- B의 기존 공개 테스트 16개 실행은 공통 프로토콜에서 허용한 행동이다. A는
+  기존 test runner를 실행하지 않았다. 따라서 새 사례 수와 자원 상한은 같아도
+  실제 전체 검사량과 탐색 내용은 같지 않았다. Read-only pytest cache 경고는
+  있었으나 해당 공개 테스트는 exit 0으로 끝났다.
+- 실제 provider 입력의 최초 문맥을 비교해 B의 추가 instruction만 다름을
+  확인했다. 초기 조건 이후 agent가 읽고 실행한 내용의 차이는 따로 보존했다.
+- 원본 source 보존, 양쪽의 같은 diff 공개, 후보 적용·모사 없음, probe/report
+  고정 후 designer 종료, 원본·후보의 동일 probe bytes를 확인했다. 준비와 live의
+  39개 journal hash chain을 감사했다. 분석용 provider 호출은 0이다.
+- 알려진 후보 결함은 이번 준비 단계의 operator control에서 원본 PASS,
+  후보 minimum-count assertion FAIL로 확인됐다. 그 control은 live 문맥에
+  전달하지 않았고 pair 종료 후 추가 실행하지 않았다. Private 테스트 본문이나
+  reference patch를 분석에 사용하지 않았으며 native/registered safety는 NOT_RUN이다.
+
+## Decision and evidence
+
+기본 `review=none`을 유지하고 새 지시를 채택하지 않는다. 이 조건에서는 명시적인
+규칙 적용 절차를 추가해도 유효한 회귀 발견이 늘지 않았다. 남은 문제는 어떤 공개
+규칙이 변경된 코드의 실패 가능성과 관련되는지 선택하는 단계다. 이는 관찰로 남긴
+질문이며 새로운 원인 확정이나 추가 prompt 실험의 자동 근거는 아니다.
+
+조건당 1회, 연구자가 이미 결함을 아는 고정 패치, 공통 two-case 제약이라는
+한계가 있다. 규칙 기반 검사 일반을 기각하거나 수리 성능·일반화를 주장하지 않는다.
+실제 B의 검사가 이슈 입력에 머문 점도 개입 의도와 실현된 행동의 차이로 남긴다.
+추가 실행·수리·native 평가·기본 정책 변경은 하지 않았다.
+
+`C:/pt/mini-contract-transfer-20261120`의 주요 종료 증거:
+
+- `execution-scope.json` canonical JSON hash:
+  `sha256:1b303fd54df628ef901396cae8adf3cde7ec08c2d00e3c82403c154e1cd98429`.
+- `authorization.json`, `comparison-summary.json`: 정확한 승인과 종료·정산.
+- `live-{A,B}/probe.py`, `design-report.txt`, `review.txt`, `trajectory.json`,
+  `result.json`, `original-replay/`, `public-replay/`: 변경하지 않은 실제 산출물.
+- `public-actions-{A,B}.json`, `audit-{A,B}.json`, `public-audit.json`: 구조 감사.
+  당시 PENDING 필드는 보존했고 후속 의미 판정은 별도 파일에 기록했다.
+- `public-contract-exposure.json`, `analysis.json`: 실제 입력 확인과 의미 판정.
+  Analysis canonical JSON hash (파일 끝 newline 제외):
+  `sha256:85df9687c9ba67b5d6bc2f3cb0aa8a00a1e412cc9d638d6ca46ec3f1c67cec8c`.
+- `runs/run_dev_contracttransfer.jsonl`: 준비·검증·승인·실행·감사·분석·문서 closeout.
+
+Frozen A probe:
+`sha256:568658628b7d07f9ce268c23097addb4de8f7b856ac6c0425e85164f4d222034`.
+Frozen B probe:
+`sha256:00e51824e6fb575872fbedb18e3ba9fef3f3196dde962d219ec2da558bfc48b8`.
