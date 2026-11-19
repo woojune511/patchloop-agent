@@ -17,6 +17,7 @@ from patchloop.util import sha256_bytes
     {"patch_visibility": "hidden", "review": "none", "counterexample_candidates": 1},
     {"test_design_strategy": "standard"},
     {"test_design_strategy": "contract-transfer", "review": "none"},
+    {"test_design_strategy": "contract-transfer-novelty", "review": "none"},
 ])
 def test_test_design_cannot_mix_changed_branch_or_candidate_count_instructions(overrides):
     data = {

@@ -12,3 +12,4 @@
 - [Patch visibility during original-source test design](../2026-11-19-mini-patch-visibility.md)
 - [Public rules applied to new test inputs](../2026-11-20-mini-contract-transfer.md)
 - [Follow-up audit of new-input compliance](../2026-11-20-mini-contract-transfer-compliance.md)
+- [Explicit new-input instruction, revised B only](../2026-11-20-mini-new-input.md)

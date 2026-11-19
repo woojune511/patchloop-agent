@@ -11,7 +11,11 @@ found no added regression discovery. The subsequent
 that B reused the issue SQL: the intended new-input transformation was not realized.
 This tests the delivered prompt's observed behavior, not the effectiveness of
 successfully constructed new input forms. The USD2 allocation is closed at
-USD1.3451255. No further paid run or policy adoption is selected.
+USD1.3451255. The user has now authorized one
+[revised-B new-input diagnostic](history/2026-11-20-mini-new-input.md) on the same
+patch, under a new USD1 cap. The explicit novelty instruction is prepared and
+validated. Run B once; assess compliance separately from regression discovery. No policy
+adoption or additional attempt is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -81,9 +85,11 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid allocations, including the rule-comparison USD2 scope, are closed.
-Unspent budget does not authorize further calls. Live work needs an exact
-task/model/credential/repeat/cap scope.
+All prior paid allocations, including the rule-comparison USD2 scope, are closed.
+The new authorization is B only, once, USD1 on SQLFluff-1517 with the same fixed
+patch, GPT-5.4-2026-03-05/xhigh, project `.env`, 40 model calls, 80 bash actions and
+900 designer seconds. Bind its prepared protocol/runtime before dispatch. Unspent
+budget does not authorize another attempt.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 

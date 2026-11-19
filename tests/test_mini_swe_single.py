@@ -199,6 +199,8 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
     ("none", None, "shown", None), ("none", None, "hidden", None),
     ("none", None, "shown", "standard"), ("none", None, "shown", "contract-transfer"),
     ("none", None, "hidden", "standard"), ("none", None, "hidden", "contract-transfer"),
+    ("none", None, "shown", "contract-transfer-novelty"),
+    ("none", None, "hidden", "contract-transfer-novelty"),
 ])
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     tmp_path, monkeypatch, review, candidates, visibility, strategy,
@@ -259,8 +261,10 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
         expected_prompt = fixed_review.TEST_DESIGN_TASK
         if strategy:
             protocol = fixed_review.TWO_CASE_DESIGN_PROTOCOL
-            if strategy == "contract-transfer":
+            if strategy in ("contract-transfer", "contract-transfer-novelty"):
                 protocol += "\n" + fixed_review.CONTRACT_TRANSFER_INSTRUCTION
+            if strategy == "contract-transfer-novelty":
+                protocol += "\n" + fixed_review.NOVEL_INPUT_INSTRUCTION
             expected_prompt = expected_prompt.replace(
                 "\nYou have an offline bash environment.",
                 "\n" + protocol + "\nYou have an offline bash environment.",

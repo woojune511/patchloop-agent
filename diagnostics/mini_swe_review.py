@@ -128,6 +128,20 @@ as an assertion in the selected new case, alongside the selected normal control.
 Do not generalize beyond the public evidence. Show the connection from the existing
 rule through the new input and conditions to the executable assertion in the report.
 """
+NOVEL_INPUT_INSTRUCTION = """New-input requirement:
+The selected new case must differ meaningfully from the issue reproduction, as well
+as from the existing test input. Reusing the issue's input and effective configuration
+does not count. Change an input structure, boundary value, or effective behavioral
+condition, and justify from public evidence why that change exercises the chosen
+rule beyond what the issue reproduction checks. Switching the calling interface
+or adding assertions alone does not count. Cosmetic changes count only if public
+evidence establishes their behavioral relevance.
+Before execution, include this explicit chain in selection.txt: original reproduction
+input/configuration -> changed input/configuration -> applicable public rule ->
+expected result. Explain both the meaningful change and why the rule still applies.
+If you cannot justify such a case, report the new-input requirement as unmet instead
+of labeling the unchanged reproduction as new. Keep the same two-case budget.
+"""
 
 
 class ReviewRequest(mini.MiniRequest):
@@ -136,7 +150,9 @@ class ReviewRequest(mini.MiniRequest):
     review: Literal["none", "branch-contract", "assumption-falsification"] = "branch-contract"
     counterexample_candidates: Literal[1, 3] | None = None
     patch_visibility: Literal["shown", "hidden"] | None = None
-    test_design_strategy: Literal["standard", "contract-transfer"] | None = None
+    test_design_strategy: Literal[
+        "standard", "contract-transfer", "contract-transfer-novelty",
+    ] | None = None
     max_model_calls: int = Field(default=30, ge=1)
     max_actions: int = Field(default=80, ge=1)
     solver_seconds: int = Field(default=900, ge=1, le=3600)
@@ -172,8 +188,10 @@ def prepare(request):
         template = TEST_DESIGN_TASK
         if request.test_design_strategy is not None:
             protocol = TWO_CASE_DESIGN_PROTOCOL
-            if request.test_design_strategy == "contract-transfer":
+            if request.test_design_strategy in ("contract-transfer", "contract-transfer-novelty"):
                 protocol += "\n" + CONTRACT_TRANSFER_INSTRUCTION
+            if request.test_design_strategy == "contract-transfer-novelty":
+                protocol += "\n" + NOVEL_INPUT_INSTRUCTION
             template = template.replace(
                 "\nYou have an offline bash environment.",
                 "\n" + protocol + "\nYou have an offline bash environment.",

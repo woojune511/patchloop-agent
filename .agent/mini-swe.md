@@ -151,3 +151,13 @@ combine its applicable conditions with an issue-related input form, and connect 
 derived expectation to an assertion. It contains no task-specific hint. Omitting
 the field preserves the unrestricted focused-check design above. The field requires
 explicit `patch_visibility`; visibility must be held fixed when comparing strategies.
+
+`test_design_strategy=contract-transfer-novelty` retains that instruction and budget,
+and explicitly defines novelty relative to the issue reproduction as well as the
+existing test. Before execution, the agent must explain the changed input structure,
+boundary value or effective behavioral condition, its public relevance and the
+rule's continued applicability. Interface changes or extra assertions alone do not
+qualify; unjustified cases must be reported as unmet. This remains a prompt audited
+from actual inputs/actions, with no semantic gate or corrective model call. It does
+not change the earlier strategies or the full-solving default. Compliance and valid
+regression discovery are separate outcomes; one revised-B run is not an A/B estimate.
