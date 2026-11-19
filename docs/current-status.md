@@ -30,6 +30,10 @@ then found valid selections under both the exact prior branch-first request and
 the table requirement. The table recorded the alternative paths and exclusions.
 This pair showed no selection advantage, and the same baseline request varied
 between attempts.
+Two [fresh matched repeats](history/2026-11-20-mini-selection-pydicom-table-repeat.md)
+qualified both A selections and neither B selection. B identified C08 in both
+replies but encountered a prompt/validator type mismatch and an output limit.
+The table did not improve completed selection in this sample.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -103,8 +107,9 @@ The [response audit](history/2026-11-20-mini-selection-pydicom-audit.md) verifie
 delivery of the branch-first policy and all candidates. B described successful
 retrieval on its chosen path and gave no reason for excluding the retrieval-error
 case. A later table made the changed operation and candidate comparison explicit.
-Both arms chose the changed route in that pair. Selection reliability, repair gain
-and generalization remain unestablished.
+Both arms chose the changed route in that pair. The repeats exposed two ways
+the table can fail to complete despite pointing to the relevant case. Selection
+reliability, repair gain and generalization remain unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
@@ -116,7 +121,7 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid scopes are closed. The pydicom table comparison settled USD0.215364.
+All paid scopes are closed. The pydicom table repeats settled USD0.469113.
 The initial SQLFluff B timed out after dispatch and its cost remains unknown.
 Unused reservations and prior allocations do not authorize another attempt.
 Live work needs an exact task/model/credential/repeat/cap scope.
