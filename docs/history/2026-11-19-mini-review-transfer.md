@@ -1,7 +1,8 @@
 # Frozen review instructions on a new development task
 
-Status: READY / LIVE NOT_RUN, 2026-11-19. Preparation is provider-free. The proposed
-pydicom-1694 A/B pair has a separate USD3 cap and is not authorized yet.
+Status: CLOSED, 2026-11-19. The user approved the pydicom-1694 A/B pair with a
+separate USD3 cap. Both arms submitted, received native PASS and passed the frozen
+public checks. Total API cost was USD0.3204075; the allocation is closed.
 
 ## Problem and decision question
 
@@ -41,7 +42,7 @@ Pydicom passed both isolated-container preflights with clean original source,
 matching inputs and confirmed cleanup. Its existing public JSON suite passes
 26 tests. The public operator diagnostic reproduces a retrieval exception escaping
 when suppression is enabled, while the suppression-disabled propagation case
-passes. Restrict the next proposed paid scope to this executable pair, USD3 total.
+passes. Restrict the paid scope to this executable pair, USD3 total.
 There is no automatic replacement task or additional repetition.
 
 ## Frozen comparison
@@ -58,7 +59,7 @@ There is no automatic replacement task or additional repetition.
 - mini-SWE-agent v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
 - Model `gpt-5.4-2026-03-05`, xhigh; input bound 250,000, desired output 25,000.
   Credentials `C:/Users/geonj/Documents/PatchLoop/.env`, host only.
-- Proposed exact allocation: A then B, one attempt each, USD1.50 per arm and USD3
+- Approved exact allocation: A then B, one attempt each, USD1.50 per arm and USD3
   total, 40 model calls / 100 bash actions / 1,470 solver seconds per arm. Native
   evaluation gets its existing separate 330-second allowance after solver cleanup.
 - No budget transfer, retries, resume, additional task or repeat. Count immediately
@@ -108,9 +109,87 @@ task, solver/native cleanup CONFIRMED. Provider calls and API spend were zero;
 this is integration evidence only. Documentation checks: six passed; diff checks
 passed. No runtime code changed during this preparation.
 
-After the preparation record is committed, `execution-scope.json` binds that exact
-commit, request/config/input hashes and driver/public-protocol hashes. A separate
-user authorization must bind the USD3 scope before any live dispatch. Earlier
-allocations are closed, including the USD1.6577005 unused in the fresh SQLFluff pair.
-All runs remain official=false and claim-ineligible. No live pydicom solve or pvlib
-quality result exists from this preparation.
+The committed preparation is `e020a54767d2009a79f2ce92f231cfa82b3b8f10`.
+`execution-scope.json` binds that exact commit, request/config/input hashes and
+driver/public-protocol hashes. Scope hash:
+`sha256:fb75d098390850c3ef6e9449862fd822f68bc96c9f3dd83aa987c44f705e29c2`.
+The user's separate approval is bound in `authorization.json` before dispatch.
+Neither previous funds nor a previous approval was reused.
+
+## Live outcome and public checks
+
+Both solves used the unchanged runtime at the preparation commit. No model retry,
+extra attempt or operator intervention occurred. Public replay waited until both
+solvers had been destroyed. Only aggregate native outcomes were inspected.
+
+| Outcome | A: existing review | B: assumption falsification |
+| --- | --- | --- |
+| Explicit submission / scope | Yes / PASS | Yes / PASS |
+| Native acceptance | PASS | PASS |
+| Existing public JSON tests | 26 passed | 26 passed |
+| Frozen public contract diagnostics | 2 passed | 2 passed |
+| Model calls / bash actions | 11 / 15 | 16 / 25 |
+| Cost, USD | 0.1215685 | 0.198839 |
+| Invocation elapsed seconds | 92.00 | 115.69 |
+
+All solver, native and public-replay cleanup was CONFIRMED. Accounting was known;
+neither arm exhausted its budget or stopped on uncertainty. Total: USD0.3204075,
+27 model calls and 40 bash actions. The unused USD2.6795925 is closed. Remaining
+authorization is zero; no further task or repeat is queued.
+
+Patch hashes:
+
+- A: `sha256:b3ebf9ca8f436a80d546189f8f71a16cb87d877fa737cc4c043d4e038eddc861`.
+- B: `sha256:5b617539463e2dd774126e3350d9220d9731646a9e98429d05ab6d52196acec6`.
+
+## Observable repair and review behavior
+
+Both patches move `data_element = self[key]` into the existing `try` so lazy
+conversion failures obey `suppress_invalid_tags`. B additionally replaces
+`except Exception as exc` / `raise exc` with `except Exception` / bare `raise`.
+The central repair is the same; the public issue itself suggested this location.
+
+Both initially found that the literal `b'2.0'` example warns and converts under
+default validation. A enabled strict validation and reproduced the exception at
+bash action 6, then changed the source at action 8. Its checks at actions 9 and 11
+printed suppression-on/off results, preservation of a valid patient-name field,
+and behavior through the `to_json` wrapper. The existing suite passed at action 10.
+
+B investigated validation settings and reproduced exceptions for `b'2.0'`,
+`b'2.1'` and `b'abc'` under strict reading validation at action 17. After its edit
+at action 18, it rechecked the three values, passed the existing suite, then ran
+explicit assertions at action 21: suppression off raises `ValueError`; suppression
+on drops the invalid tag and preserves a valid PN field. It repeated the public
+suite through the supplied temporary-copy command at action 22.
+
+Both exercised the relevant flag boundary. B expressed the post-fix oracle with
+assertions, while A mostly inspected printed results. Neither review exposed a
+new patch defect or led to a further edit. The full assigned instruction was
+present in every dispatch in both arms. These statements describe public commands,
+outputs and diffs; no private reasoning was inspected.
+
+## Decision and limits
+
+There is no observed correctness advantage for B on this task. B used more calls,
+actions, cost and time in this pair, but a single stochastic run cannot establish
+a general efficiency difference or attribute all additional work to the instruction.
+The issue already supplies the essential edit, so equal success may also reflect
+limited difficulty rather than prove the prompts equivalent.
+
+Together with the SQLFluff fresh pair, this does not support adopting the assumption
+instruction for full solving. The earlier fixed-patch review success remains a
+local positive result; it is not erased or promoted into general repair evidence.
+Keep `review=none` as the default. This comparison contains no no-review arm, so
+it does not establish that either review instruction beats the default baseline.
+
+Pvlib is still NOT_RUN for quality because of the independently reproduced image
+incompatibility. This record contains one executed new-task pair, not a two-task
+panel, held-out result or overall success-rate estimate. No further wording change
+or paid experiment is selected. A future improvement needs a specific observed
+failure and a fresh diagnostic reason, rather than remaining budget.
+
+External evidence: `comparison-summary.json`, `analysis.json`, `public-audit.json`,
+`audit-9-{A,B}.json`, `public-actions-9-{A,B}.json`, `public-9-{A,B}/` and immutable
+hash-chained journals under the external root. All runs remain official=false and
+claim-ineligible; registered-tool safety remains NOT_RUN. No private test bodies
+or reference patch were inspected.

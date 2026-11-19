@@ -54,22 +54,28 @@ SQL parsing behavior but missed a minimum-delimiter condition bypass introduced 
 its new partial-match return. The shared input-loss failure also exists on the
 original base. No fresh-solve advantage was demonstrated; keep `review=none`.
 
-The user requested a frozen-instruction comparison on new dev-train tasks.
-[Preparation](history/2026-11-19-mini-review-transfer.md) selected pvlib-1606 and
-pydicom-1694 from public scope before the SQLFluff outcomes. Pvlib is deferred:
-the existing image cannot import the original base due to NumPy 2 incompatibility.
-Pydicom is ready for one separately scoped A/B pair, with unchanged instructions,
-26 passing original public tests and a reproduced public suppression defect.
-Its proposed USD3 allocation is not authorized. No extra planner, memory, prompt
-revision or submission gate is selected, and no generalization claim is made.
+The [new-task comparison](history/2026-11-19-mini-review-transfer.md) is also closed.
+Pydicom-1694 passed native grading, 26 existing tests and two frozen public contract
+checks in both arms, for USD0.3204075 total. Both made the same central repair;
+B added explicit assertions but found no further defect. B used 16 model calls
+versus A's 11 in this pair; this is not a general efficiency estimate. There is no
+observed correctness advantage for B, and no no-review arm in this comparison.
+The other prospectively selected task, pvlib-1606, was not run: its existing image
+cannot import the original base due to NumPy 2 incompatibility.
+
+The fixed-patch success remains local; full-solve evidence does not support adopting
+the instruction. Retain the minimal baseline. Selecting checks that exercise the
+conditions altered by a patch remains unresolved; no further wording revision,
+planner, memory, submission gate or paid experiment is selected.
 
 Runtime validation: 60 focused checks, 1,320 fast checks (one skip), Ruff and real
 isolated mock smoke passed. The earlier legacy transaction test failure did not
-reproduce in that run; no fix is claimed. New-task preparation makes no API calls.
+reproduce in that run; no fix is claimed. New-task isolation, public replay and
+scripted native smoke passed; the scripted smoke is not agent-quality evidence.
 
 ## Execution boundaries
 
-All paid allocations, including the fresh-solve USD3 and fixed-review USD2 scopes,
+All paid allocations, including both fresh-solve USD3 scopes and fixed-review USD2,
 are closed. Unspent budget does not authorize further calls. Live work needs an exact
 task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
