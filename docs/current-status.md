@@ -6,10 +6,12 @@ Updated: 2026-11-20. Source owns behavior; historical reports are evidence, not 
 
 Keep full-solving `review=none`. The completed
 [public-rule test construction comparison](history/2026-11-20-mini-contract-transfer.md)
-found no added regression discovery on the selected SQLFluff candidate. Both arms
-reproduced the issue through different interfaces and passed the defective candidate.
-The USD2 allocation is closed at USD1.3451255. No further paid run or policy adoption
-is selected.
+found no added regression discovery. The subsequent
+[input-novelty audit](history/2026-11-20-mini-contract-transfer-compliance.md) found
+that B reused the issue SQL: the intended new-input transformation was not realized.
+This tests the delivered prompt's observed behavior, not the effectiveness of
+successfully constructed new input forms. The USD2 allocation is closed at
+USD1.3451255. No further paid run or policy adoption is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -60,17 +62,21 @@ performance reproductions or an isolated GPT-5.4 causal effect.
 
 The [visibility pair](history/2026-11-19-mini-patch-visibility.md) found no benefit
 from hiding the diff. In the subsequent rule comparison, B connected a public API
-error rule to an executable assertion, but both arms selected the same issue SQL.
-B received the existing `allow_trailing=False`/`min_delimiters` test matrix and ran
-the public grammar tests; neither probe exercised those settings. Choosing a rule
-relevant to the changed code remains unresolved. Formalizing a rule-to-assertion
-chain did not produce a discriminating regression check here; this is not a general
-rejection of independent validation or a measurement of repair gain.
+error rule to an assertion but labeled the unchanged issue SQL as a new case.
+The new-input instruction remained in all 34 B model calls, including the call
+after the selection was printed. Input delivery was confirmed; intended input
+novelty was not achieved. The prompt prohibited copying existing test input but
+did not clearly define novelty relative to the issue reproduction or exclude an
+interface-only change. The harness checked artifact integrity, not semantic novelty.
+Rule selection and instruction compliance remain unresolved; effectiveness of the
+intended new-input procedure and end-to-end repair gain were not established.
 
 Rule-comparison validation: 61 focused/documentation checks, Ruff and 1,345 fast
 checks (one skip) passed. Scripted and live runs confirmed original-only design,
 same diff disclosure, frozen probes and isolated replay. Both live arms retained
 their two selected cases and submitted within limits; billing and cleanup are known.
+The follow-up audit made no provider calls or task-probe executions and preserves
+the closed original records. Two retained cases do not establish input novelty.
 The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
