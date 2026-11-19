@@ -5,17 +5,13 @@ Updated: 2026-11-20. Source owns behavior; historical reports are evidence, not 
 ## Active decision
 
 Keep full-solving `review=none`. The completed
-[public-rule test construction comparison](history/2026-11-20-mini-contract-transfer.md)
-found no added regression discovery. The subsequent
-[input-novelty audit](history/2026-11-20-mini-contract-transfer-compliance.md) found
-that B reused the issue SQL: the intended new-input transformation was not realized.
-This tests the delivered prompt's observed behavior, not the effectiveness of
-successfully constructed new input forms. The USD2 allocation is closed at
-USD1.3451255. The user has now authorized one
-[revised-B new-input diagnostic](history/2026-11-20-mini-new-input.md) on the same
-patch, under a new USD1 cap. The explicit novelty instruction is prepared and
-validated. Run B once; assess compliance separately from regression discovery. No policy
-adoption or additional attempt is selected.
+[revised-B new-input diagnostic](history/2026-11-20-mini-new-input.md) constructed
+a meaningfully different SQL input after novelty was explicitly defined. It still
+tested the original no-crash/text-preservation behavior: original failed, candidate
+passed, and no candidate regression was found. Input novelty was met; checking a
+distinct behavioral contract remains unestablished. One B run cannot establish a
+causal prompt effect or repair gain. Its USD1 allocation closed at USD0.669307.
+No policy adoption or additional paid run is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -65,31 +61,31 @@ Broader LoopsBench results use mixed effort settings. These findings are not loc
 performance reproductions or an isolated GPT-5.4 causal effect.
 
 The [visibility pair](history/2026-11-19-mini-patch-visibility.md) found no benefit
-from hiding the diff. In the subsequent rule comparison, B connected a public API
-error rule to an assertion but labeled the unchanged issue SQL as a new case.
-The new-input instruction remained in all 34 B model calls, including the call
-after the selection was printed. Input delivery was confirmed; intended input
-novelty was not achieved. The prompt prohibited copying existing test input but
-did not clearly define novelty relative to the issue reproduction or exclude an
-interface-only change. The harness checked artifact integrity, not semantic novelty.
-Rule selection and instruction compliance remain unresolved; effectiveness of the
-intended new-input procedure and end-to-end repair gain were not established.
+from hiding the diff. The subsequent
+[rule comparison](history/2026-11-20-mini-contract-transfer.md) also found no added
+discovery; its [audit](history/2026-11-20-mini-contract-transfer-compliance.md)
+corrected the classification of B's unchanged issue SQL as a new input.
 
-Rule-comparison validation: 61 focused/documentation checks, Ruff and 1,345 fast
-checks (one skip) passed. Scripted and live runs confirmed original-only design,
-same diff disclosure, frozen probes and isolated replay. Both live arms retained
-their two selected cases and submitted within limits; billing and cleanup are known.
-The follow-up audit made no provider calls or task-probe executions and preserves
-the closed original records. Two retained cases do not establish input novelty.
+The revised B added a public multi-statement/comment form and a gap between trailing
+semicolons. Its selection and actual code agree, and all 32 calls retained the new
+instruction. The oracle reasonably leaves acceptance versus unparsable open, but
+still checks no internal error and raw-text preservation. Public strict-trailing
+and minimum-delimiter rows were delivered; neither constraint was asserted. The
+remaining question is distinct-rule selection and assertion, beyond input variation.
+No causal discovery advantage, end-to-end repair gain or generalization is established.
+
+Revised-B validation: 64 focused/documentation checks, Ruff and 1,348 fast checks
+(one skip) passed. Scripted smoke and live execution confirmed original-only design,
+same diff disclosure, frozen probes and isolated replay. The live run retained two
+semantic cases and submitted within limits; billing and cleanup are known. Analysis
+added no provider calls or task-probe executions and preserved all closed evidence.
 The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All prior paid allocations, including the rule-comparison USD2 scope, are closed.
-The new authorization is B only, once, USD1 on SQLFluff-1517 with the same fixed
-patch, GPT-5.4-2026-03-05/xhigh, project `.env`, 40 model calls, 80 bash actions and
-900 designer seconds. Bind its prepared protocol/runtime before dispatch. Unspent
-budget does not authorize another attempt.
+All paid allocations, including the revised-B USD1 scope, are closed. Its unused
+USD0.330693 does not authorize another attempt. Live work needs an exact
+task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 
