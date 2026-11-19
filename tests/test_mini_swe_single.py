@@ -201,6 +201,7 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
     ("none", None, "hidden", "standard"), ("none", None, "hidden", "contract-transfer"),
     ("none", None, "shown", "contract-transfer-novelty"),
     ("none", None, "hidden", "contract-transfer-novelty"),
+    ("none", None, "shown", "behavior-preservation"),
 ])
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     tmp_path, monkeypatch, review, candidates, visibility, strategy,
@@ -261,6 +262,16 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
         expected_prompt = fixed_review.TEST_DESIGN_TASK
         if strategy:
             protocol = fixed_review.TWO_CASE_DESIGN_PROTOCOL
+            if strategy == "behavior-preservation":
+                expected_prompt = expected_prompt.replace(
+                    fixed_review.TEST_DESIGN_CHECKS, fixed_review.PRESERVATION_CHECKS,
+                )
+                protocol = fixed_review.PRESERVATION_CASE_PROTOCOL
+                delivered = config["agent"]["instance_template"]
+                assert fixed_review.TEST_DESIGN_CHECKS not in delivered
+                assert fixed_review.TWO_CASE_DESIGN_PROTOCOL not in delivered
+                assert fixed_review.CONTRACT_TRANSFER_INSTRUCTION not in delivered
+                assert fixed_review.NOVEL_INPUT_INSTRUCTION not in delivered
             if strategy in ("contract-transfer", "contract-transfer-novelty"):
                 protocol += "\n" + fixed_review.CONTRACT_TRANSFER_INSTRUCTION
             if strategy == "contract-transfer-novelty":

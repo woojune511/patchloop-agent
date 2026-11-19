@@ -11,7 +11,11 @@ tested the original no-crash/text-preservation behavior: original failed, candid
 passed, and no candidate regression was found. Input novelty was met; checking a
 distinct behavioral contract remains unestablished. One B run cannot establish a
 causal prompt effect or repair gain. Its USD1 allocation closed at USD0.669307.
-No policy adoption or additional paid run is selected.
+The [existing-behavior preservation diagnostic](history/2026-11-20-mini-preservation.md)
+is prepared: B once with public-rule/path selection and original-pass qualification;
+novelty is not required. Focused 67, quick 1,351 (one skip), Ruff and scripted replay
+passed. Its proposed new USD1 scope needs cost confirmation; live execution is NOT_RUN.
+No policy adoption or further repetitions are selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -83,9 +87,10 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid allocations, including the revised-B USD1 scope, are closed. Its unused
-USD0.330693 does not authorize another attempt. Live work needs an exact
-task/model/credential/repeat/cap scope.
+All prior paid allocations, including the revised-B USD1 scope, are closed. Its unused
+USD0.330693 does not authorize another attempt. The preservation diagnostic is
+prepared with live execution NOT_RUN; its proposed new USD1 cap is not yet approved.
+Live work needs an exact task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 

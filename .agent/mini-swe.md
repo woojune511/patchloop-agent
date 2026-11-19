@@ -161,3 +161,16 @@ qualify; unjustified cases must be reported as unmet. This remains a prompt audi
 from actual inputs/actions, with no semantic gate or corrective model call. It does
 not change the earlier strategies or the full-solving default. Compliance and valid
 regression discovery are separate outcomes; one revised-B run is not an A/B estimate.
+
+`test_design_strategy=behavior-preservation` requires `patch_visibility=shown`. It
+replaces the issue-reproduction check instruction and the new-input protocol with
+one normal control and one preservation case. The agent selects an assertion from
+a public test, links its applicability conditions to a changed candidate path, and
+records that chain before executing the selected pair. Existing inputs may be reused;
+novelty is not required. The selected assertion must pass on original source to qualify
+as a preservation check, including when it asserts expected rejection. Original
+failure must be reported without changing the expected result or replacing the case.
+Oracle validity, path relevance, original qualification and candidate regression
+remain distinct audited outcomes. Existing freeze/replay provides execution evidence;
+there is no new gate, corrective call or retry loop. Earlier strategy prompts and
+full-solving defaults are unchanged.

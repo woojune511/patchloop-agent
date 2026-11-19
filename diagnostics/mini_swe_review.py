@@ -73,6 +73,16 @@ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat /tmp/review/report.txt
 %s
 </review_instruction>
 """
+TEST_DESIGN_CHECKS = (
+    """Establish expected behavior from the public issue, source and existing tests.
+Write a focused, self-contained /tmp/review/probe.py with behavioral assertions
+covering the issue and related invariants. Do not assert patch text or merely copy
+observed output as the expected result. Use clear assertion messages to distinguish
+semantic failures from setup errors. Run it as `python /tmp/review/probe.py` from
+/testbed and inspect the result. An assertion may fail on the original because the
+reported bug is still present; do not weaken a justified expectation to make it pass.
+"""
+)
 TEST_DESIGN_TASK = """<public_task>
 {{task}}
 </public_task>
@@ -84,14 +94,7 @@ proposed change and is not evidence of correct behavior. Do not apply the candid
 create modified copies of task code, or emulate its implementation in your probe.
 Run task code only from the original /testbed source during this session.
 
-Establish expected behavior from the public issue, source and existing tests.
-Write a focused, self-contained /tmp/review/probe.py with behavioral assertions
-covering the issue and related invariants. Do not assert patch text or merely copy
-observed output as the expected result. Use clear assertion messages to distinguish
-semantic failures from setup errors. Run it as `python /tmp/review/probe.py` from
-/testbed and inspect the result. An assertion may fail on the original because the
-reported bug is still present; do not weaken a justified expectation to make it pass.
-
+""" + TEST_DESIGN_CHECKS + """
 Save /tmp/review/report.txt with the checks, public basis for each expected result,
 executed command and original-source observations. State any uncertainty honestly.
 The exact probe and report will be frozen after this session, then the probe will
@@ -142,6 +145,40 @@ expected result. Explain both the meaningful change and why the rule still appli
 If you cannot justify such a case, report the new-input requirement as unmet instead
 of labeling the unchanged reproduction as new. Keep the same two-case budget.
 """
+PRESERVATION_CHECKS = """Select one existing behavioral rule that this repair must preserve.
+Take its precise expected outcome and applicability conditions from a related
+public test assertion, supported by original source. Trace how a changed candidate
+path could violate that rule. Construct or reuse a case where that path and the
+rule's applicability conditions intersect; use the relevant component directly
+when appropriate. A test in the same file alone does not establish this connection.
+Input novelty is not required. Do not use the candidate as the behavioral oracle.
+
+Write a focused, self-contained /tmp/review/probe.py with the selected assertions.
+Run it as `python /tmp/review/probe.py` from /testbed and inspect the result. The
+selected preservation assertion must pass on original source to qualify as a
+preservation check. Passing means the assertion succeeds, including an assertion
+of expected rejection; it does not require accepting the input. If it fails on
+original, report an existing-defect check or unmet requirement, not a qualified
+preservation check. Do not change a justified expectation to make original pass.
+Do not assert patch text or copy observed output as the expected result. Distinguish
+semantic assertion failures from setup errors in the reported outcomes.
+"""
+PRESERVATION_CASE_PROTOCOL = """Preservation case budget:
+You may read source and run existing public tests. Select exactly two semantic cases:
+one normal control supported by an existing public test, and one preservation case.
+The preservation case may reuse an existing test input or construct a new one.
+Before running the selected pair, save /tmp/review/selection.txt and print its full
+contents: public rule and source assertion -> changed candidate path and violation
+hypothesis -> exact input/configuration and applicable conditions -> expected result
+and executable assertion. Explain why the case checks behavior already supported by
+original source. Record the control's exact input, configuration and expectation too.
+Do not replace the selection after execution or execute other newly constructed
+semantic cases or parameter sweeps. You may correct setup errors and rerun the same
+cases without changing their semantic inputs or expected results. The final probe
+must run both cases and report outcomes separately even if one fails. Include the
+pre-execution selection in the report. If no justified preservation case can be
+constructed, report the requirement as unmet instead of inventing an expectation.
+"""
 
 
 class ReviewRequest(mini.MiniRequest):
@@ -151,7 +188,7 @@ class ReviewRequest(mini.MiniRequest):
     counterexample_candidates: Literal[1, 3] | None = None
     patch_visibility: Literal["shown", "hidden"] | None = None
     test_design_strategy: Literal[
-        "standard", "contract-transfer", "contract-transfer-novelty",
+        "standard", "contract-transfer", "contract-transfer-novelty", "behavior-preservation",
     ] | None = None
     max_model_calls: int = Field(default=30, ge=1)
     max_actions: int = Field(default=80, ge=1)
@@ -159,6 +196,11 @@ class ReviewRequest(mini.MiniRequest):
 
     @model_validator(mode="after")
     def candidate_selection_inputs(self):
+        if (
+            self.test_design_strategy == "behavior-preservation"
+            and self.patch_visibility != "shown"
+        ):
+            raise ValueError("behavior-preservation requires a disclosed candidate diff")
         if self.test_design_strategy is not None and self.patch_visibility is None:
             raise ValueError("test-design strategy requires original-source design")
         if self.patch_visibility is not None:
@@ -188,6 +230,9 @@ def prepare(request):
         template = TEST_DESIGN_TASK
         if request.test_design_strategy is not None:
             protocol = TWO_CASE_DESIGN_PROTOCOL
+            if request.test_design_strategy == "behavior-preservation":
+                template = template.replace(TEST_DESIGN_CHECKS, PRESERVATION_CHECKS)
+                protocol = PRESERVATION_CASE_PROTOCOL
             if request.test_design_strategy in ("contract-transfer", "contract-transfer-novelty"):
                 protocol += "\n" + CONTRACT_TRANSFER_INSTRUCTION
             if request.test_design_strategy == "contract-transfer-novelty":
