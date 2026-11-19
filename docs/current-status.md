@@ -25,6 +25,11 @@ In the [pydicom transfer pair](history/2026-11-20-mini-selection-pydicom.md),
 both instructions chose the same public conversion exception check. It passed
 on both sources and missed the changed retrieval exception route, even though
 the fixed pool contained an original-passing case that exercised it.
+The [comparison table follow-up](history/2026-11-20-mini-selection-pydicom-table.md)
+then found valid selections under both the exact prior branch-first request and
+the table requirement. The table recorded the alternative paths and exclusions.
+This pair showed no selection advantage, and the same baseline request varied
+between attempts.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -97,8 +102,9 @@ Pydicom supplied a structured contrast between retrieval and conversion errors.
 The [response audit](history/2026-11-20-mini-selection-pydicom-audit.md) verified
 delivery of the branch-first policy and all candidates. B described successful
 retrieval on its chosen path and gave no reason for excluding the retrieval-error
-case. The open question is how to check which operation and state make a path differ.
-Causal discovery advantage, repair gain and generalization remain unestablished.
+case. A later table made the changed operation and candidate comparison explicit.
+Both arms chose the changed route in that pair. Selection reliability, repair gain
+and generalization remain unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
@@ -110,7 +116,7 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid scopes are closed. The pydicom selection pair settled USD0.0733065.
+All paid scopes are closed. The pydicom table comparison settled USD0.215364.
 The initial SQLFluff B timed out after dispatch and its cost remains unknown.
 Unused reservations and prior allocations do not authorize another attempt.
 Live work needs an exact task/model/credential/repeat/cap scope.

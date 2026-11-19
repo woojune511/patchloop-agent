@@ -20,3 +20,4 @@
 - [Branch-first selection from the frozen pool](../2026-11-20-mini-selection-b-followup.md)
 - [Fixed pool selection on pydicom-1694](../2026-11-20-mini-selection-pydicom.md)
 - [Audit of the pydicom B selection rationale](../2026-11-20-mini-selection-pydicom-audit.md)
+- [Required candidate comparison table on pydicom-1694](../2026-11-20-mini-selection-pydicom-table.md)
