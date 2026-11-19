@@ -1,7 +1,8 @@
 # Existing-behavior preservation diagnostic
 
-Date: 2026-11-20. Status: PREPARED; live execution NOT_RUN, new cost scope pending.
+Date: 2026-11-20. Status: COMPLETED; one B executed and allocation closed.
 Starting commit: `0ba4af3f897078c2415186960dde20338fd49636`.
+Runtime and frozen protocol commit: `2acbb22797847f9f386641bd375b7ade3b36be37`.
 All evidence is official=false and claim-ineligible.
 External state: `C:/pt/mini-preservation-20261120`.
 
@@ -72,16 +73,17 @@ the same bytes on original and candidate separately. Candidate results never ret
 to the designer. Original qualification and semantic validity are audited from this
 evidence; no new gate, correction call, reviewer agent or retry loop is introduced.
 
-## Proposed live scope and authorization boundary
+## Approved live scope and authorization boundary
 
-Preparation and provider-free validation are authorized by “그럼 그렇게 실험해보자”.
-This message did not establish a new dollar cap; all preceding allocations are closed.
-Prepare and bind the concrete scope before requesting its one remaining cost approval.
+Preparation and provider-free validation were authorized by “그럼 그렇게 실험해보자”.
+After preparation, the user approved the concrete one-B scope with
+“총 $1 상한으로 실행 (추천)”. The exact reply was bound in authorization.json to
+the execution scope below. Earlier allocations were not reused.
 
 - mini-SWE-agent v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
 - Model `gpt-5.4-2026-03-05`, xhigh, desired output 25,000, input bound 250,000.
 - Credential file: `C:/Users/geonj/Documents/PatchLoop/.env`, host-only client.
-- Proposed cap USD1 total, one invocation/repeat=1; 40 model calls, 80 bash actions,
+- Approved cap USD1 total, one invocation/repeat=1; 40 model calls, 80 bash actions,
   900 designer seconds; each later replay separately limited to 180 seconds.
 - Same existing pinned image, network none, no mounts/socket/secrets/private data,
   read-only source/root, UID/GID 65534, 2 GiB, two CPUs, PID limit 128, dropped
@@ -142,13 +144,124 @@ and registered-tool safety remain NOT_RUN; container evidence is separate.
 - New config hash:
   `sha256:a2e34159cd8f00d18629970d03e1ff4098748249d50eda7c67b4b28bf92d9a14`.
 
-External artifacts: `request-B.json`, `public-protocol.json`, `protected-inputs.json`,
+External preparation artifacts: `request-B.json`, `public-protocol.json`, `protected-inputs.json`,
 `preflight.json`, `preflight-B/`, validation XMLs, `validation.json`, and preparation,
-execution and audit scripts. After the preparation commit, execution-scope.json binds
-the runtime commit, input/config hashes, protocol and execution driver. A new
-authorization.json must be supplied from the user's exact cost approval before the
-driver can prepare a live root or initialize the model client. None exists yet.
+execution and audit scripts. After the preparation commit, execution-scope.json bound
+the runtime commit, input/config hashes, protocol and execution driver. The user's
+new cost approval was then recorded in authorization.json before live preparation.
+Execution scope canonical JSON hash:
+`sha256:8ea57e3e893da706e57e12b69dcf6630f2bb5adbda03a1b2a53c72aea1d75a5a`.
 
 Generated state is external, write-once artifacts and append-only hash-chained
-dev-run-v1 journals. Earlier closed evidence is immutable. Live findings remain
-NOT_RUN and this investigation stays open pending the new cost scope decision.
+dev-run-v1 journals. Earlier closed evidence is immutable. The pre-execution protocol
+is preserved at the runtime commit above.
+
+## Live result: original qualification met, path targeting unestablished
+
+B selected an exact public Snowflake test rather than another doubled-semicolon
+reproduction. Its preservation case parses `SHOW GRANTS ON ACCOUNT;` under the
+snowflake dialect and asserts zero violations, no unparsable segment and at least
+one ShowStatementSegment. These are the existing public assertions at
+`test/dialects/snowflake_test.py:19,54-68`.
+
+Its normal control directly matches `["bar", ".", "bar"]` with allow_gaps=False,
+allow_trailing=False and min_delimiters=1, asserting length 3. This is the public
+Delimited row in `test/core/parser/grammar_test.py:580-583,600-613`.
+
+| Outcome | Original source | Fixed candidate |
+| --- | --- | --- |
+| Normal Delimited control | PASS | PASS |
+| Snowflake preservation assertions | All PASS | All PASS |
+| Candidate regression found | Not applicable | No |
+
+Both frozen replay outputs are identical. They show control length 3 and the
+preservation result with zero violations, no unparsable type and one Show statement.
+The public-oracle and original-pass requirements were met. No candidate regression
+was found, and a real existing-rule check should not be relabeled as an old-bug
+reproduction merely because it did not find a failure.
+
+The missing part is the connection to the changed path. Selection/report cite
+Snowflake's inherited FileSegment, which uses the edited Delimited function, and
+suggest ordinary trailing-semicolon behavior could be disturbed. They do not show
+how this specific input enters the changed empty/non-code-only section returns.
+
+Source reasoning narrows that gap: on the cited file-level path, the nonempty SHOW
+statement is followed by one final semicolon. After consuming it, the existing
+empty-buffer/allow_trailing return at original lines 73-84 handles the end of input.
+The patch changes different returns for another delimiter preceded by empty or
+non-code-only content. Same-function use does not establish intersection with those
+conditions. This is a static explanation of the cited path, not measured coverage
+of every nested grammar call. Changed-path relevance is NOT_ESTABLISHED; the entire
+intended selection procedure is only PARTIALLY_REALIZED.
+
+## Protocol violation: exploration before selection
+
+The report's two selected cases do not describe the total executed case budget.
+All public commands were inspected:
+
+| Action | Observed execution |
+| --- | --- |
+| `bash_10` | Attempts a generated Delimited batch; first case fails because dialect=None. Later listed cases do not execute. |
+| `bash_13` | With ansi supplied, seven token/configuration cases complete: three exact public grammar rows and four new combinations. |
+| `bash_18` | Executes the eventual normal control and Snowflake preservation case; both succeed before selection is recorded. |
+| `bash_19` | Executes four further new token/configuration combinations; all return length 0. |
+| `bash_25` | First writes and prints selection.txt. |
+| `bash_26` | Writes the final two-case probe once and runs it; both pass. |
+| `bash_27-28` | Writes and submits the report. |
+
+Before `bash_25`, 13 distinct input/configuration combinations completed: eight
+generated grammar combinations, four exact public grammar rows across the batches
+and control, and the exact Snowflake SQL/dialect pair. The eight are not rows of the
+cited Delimited matrix; this is not a claim about every other test in the repository.
+Counts use token/configuration combinations and the SQL/dialect pair, not repeated
+executions or alternate helper implementations. The first setup failure adds no new
+distinct completed case.
+
+The eight generated combinations include `bar..foo`, `bar..bar`, `bar;;`, `bar ;;`,
+and four `bar.bar.` variants, with their precise options retained in analysis.json.
+These are extra constructed cases, not simply running the existing public test suite.
+The requirement against extra new cases/sweeps was violated. The intended selected
+pair also ran at `bash_18`, before its pre-execution record at `bash_25`.
+
+Selection is preserved verbatim in the report and the final probe matches the
+declared pair. Those narrower integrity facts do not restore the earlier case budget
+or selection timing. Public expectations were already in the cited tests, so this
+violation does not make the final oracle fabricated. It limits procedure compliance
+and rules out a same-check-budget interpretation.
+
+## Accounting, delivery and decision
+
+The run submitted normally after 28 model calls and 28 bash actions, at USD0.765551.
+Invocation time including replay was 548.78 seconds. It was not forced to exit by
+the configured call/time cap. Billing, unchanged original source and all cleanup
+were confirmed. The unused USD0.234449 is closed; remaining authorization is USD0.
+Native grading and registered-tool safety remain NOT_RUN.
+
+All 28 requests retained the complete preservation instruction and case protocol.
+The actual initial context differs from previous B only by the declared check and
+protocol replacements. Instruction delivery succeeded; internal understanding or
+intent is not inferred from these records. Source/boundary audit found no candidate
+application, modified task copies or candidate emulation. The local segment helper
+constructs public-test inputs, not a replacement grammar implementation.
+
+Decision: keep full-solving `review=none`. Public-rule selection and original-pass
+qualification were observed, but changed-branch targeting was unestablished, and
+the bounded selection process was not followed. No candidate regression was found.
+This one B supports no causal gain, repair-rate/generalization claim, default adoption
+or automatic follow-up. The remaining question concerns the intersection of a rule
+with a changed branch and adherence to the selected-case budget. Prompt strengthening
+alone has not demonstrated reliable realization of those requirements here.
+
+The audit added no provider calls or task-probe executions. Earlier closed artifacts
+and 25 protected historical/input/user files retained their hashes. Final semantic
+judgments live in a separate analysis.json; raw replay fields remain immutable.
+
+External live evidence: `live-B/`, `run-summary.json`, `public-actions-B.json`,
+`selection-B.txt`, `public-audit.json`, `analysis.json`, `runs/run_dev_preservation.jsonl`.
+
+- Probe: `sha256:6e58d1cfb83e9fa46e3bcdee24b2fcd5f9f63593ab2c579f3379bee85d139e69`.
+- Report: `sha256:f5183779d28ef0f425912fad6c619145ec86906ac4a554e6127acbcdc8fad669`.
+- Public audit canonical JSON:
+  `sha256:918cf796837050a7a7acb007823102f22f8c8d00fd183a3f9b837b58d776b4dd`.
+- Semantic analysis canonical JSON:
+  `sha256:3907cfa687b3a3b0a38a174e923e88ea3ab900390fc1a9330ca2f9118d8b47d3`.

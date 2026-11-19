@@ -5,17 +5,13 @@ Updated: 2026-11-20. Source owns behavior; historical reports are evidence, not 
 ## Active decision
 
 Keep full-solving `review=none`. The completed
-[revised-B new-input diagnostic](history/2026-11-20-mini-new-input.md) constructed
-a meaningfully different SQL input after novelty was explicitly defined. It still
-tested the original no-crash/text-preservation behavior: original failed, candidate
-passed, and no candidate regression was found. Input novelty was met; checking a
-distinct behavioral contract remains unestablished. One B run cannot establish a
-causal prompt effect or repair gain. Its USD1 allocation closed at USD0.669307.
-The [existing-behavior preservation diagnostic](history/2026-11-20-mini-preservation.md)
-is prepared: B once with public-rule/path selection and original-pass qualification;
-novelty is not required. Focused 67, quick 1,351 (one skip), Ruff and scripted replay
-passed. Its proposed new USD1 scope needs cost confirmation; live execution is NOT_RUN.
-No policy adoption or further repetitions are selected.
+[existing-behavior preservation diagnostic](history/2026-11-20-mini-preservation.md)
+selected a valid public assertion that passed original, but did not establish that
+the chosen case reaches the candidate's changed branch. Both final cases also passed
+candidate; no regression was found. Before recording its selection, B executed eight
+extra generated combinations, violating the case budget and timing protocol. The
+procedure was only partly realized, with no causal gain or policy-adoption evidence.
+Its USD1 allocation closed at USD0.765551. No further paid run is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -70,27 +66,30 @@ from hiding the diff. The subsequent
 discovery; its [audit](history/2026-11-20-mini-contract-transfer-compliance.md)
 corrected the classification of B's unchanged issue SQL as a new input.
 
-The revised B added a public multi-statement/comment form and a gap between trailing
-semicolons. Its selection and actual code agree, and all 32 calls retained the new
-instruction. The oracle reasonably leaves acceptance versus unparsable open, but
-still checks no internal error and raw-text preservation. Public strict-trailing
-and minimum-delimiter rows were delivered; neither constraint was asserted. The
-remaining question is distinct-rule selection and assertion, beyond input variation.
-No causal discovery advantage, end-to-end repair gain or generalization is established.
+The [new-input B](history/2026-11-20-mini-new-input.md) created a meaningful variation
+but retained the original no-crash/text-preservation predicate. Its successor replaced
+novelty with public-assertion selection, changed-path linkage and original-pass
+qualification. B then reused the Snowflake `SHOW GRANTS ON ACCOUNT;` public test,
+whose assertions passed on both sources. Its stated link reaches the edited function,
+but does not establish the changed empty/non-code-section branch conditions. Coverage
+was not instrumented. The actual exploration also preceded selection and exceeded
+the new-case budget, despite the full protocol remaining in all 28 model requests.
+The remaining question is relevant branch targeting with bounded selection; no
+causal discovery advantage, end-to-end repair gain or generalization is established.
 
-Revised-B validation: 64 focused/documentation checks, Ruff and 1,348 fast checks
-(one skip) passed. Scripted smoke and live execution confirmed original-only design,
-same diff disclosure, frozen probes and isolated replay. The live run retained two
-semantic cases and submitted within limits; billing and cleanup are known. Analysis
-added no provider calls or task-probe executions and preserved all closed evidence.
+Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
+fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
+design, diff disclosure, frozen probes and isolated replay. The final probe had two
+cases, but the trajectory's earlier extra cases prevent a two-case-budget claim.
+The run submitted within limits; billing and cleanup are known. Analysis added no
+provider calls or task-probe executions and preserved all closed evidence.
 The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All prior paid allocations, including the revised-B USD1 scope, are closed. Its unused
-USD0.330693 does not authorize another attempt. The preservation diagnostic is
-prepared with live execution NOT_RUN; its proposed new USD1 cap is not yet approved.
-Live work needs an exact task/model/credential/repeat/cap scope.
+All paid allocations, including the preservation diagnostic's USD1 scope, are closed.
+Its unused USD0.234449 does not authorize another attempt. Live work needs an exact
+task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
 
