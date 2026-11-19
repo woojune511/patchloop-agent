@@ -39,40 +39,37 @@ accepted 10/20 for USD11.7967235. Resource/interface conditions differed; these 
 historical descriptive results, not measurements of the new entry point or causal
 proof that one architecture is better.
 
-The [first two-task baseline](history/2026-11-19-mini-small.md) submitted both
-pydicom-1139 and SQLFluff-1517; both received native FAIL, for USD0.867279 total.
-Both reproduced the issue and passed selected public tests. A separate public
-probe found that the SQLFluff patch bypassed an existing minimum-delimiter condition;
-the pydicom failure remains unexplained. These selected failures do not estimate
-overall accuracy. No extra planner, memory, context policy or submission gate is selected.
+The [first small baseline](history/2026-11-19-mini-small.md) and
+[generic review comparison](history/2026-11-19-mini-review.md) produced no accepted
+repairs and exposed public condition/input-preservation failures. The
+[fixed-patch diagnostic](history/2026-11-19-mini-fixed-review.md) then found one
+selected duplication defect with the assumption instruction (B), while the existing
+instruction (A) missed it. That favorable local review signal did not establish
+fresh repair improvement.
 
-The [review A/B](history/2026-11-19-mini-review.md) also received native FAIL in both
-arms, spending USD1.546364. Both passed 166 public tests and the frozen four-case
-diagnostic. Further public probes found shared input duplication in a changed
-failure path. The added 61-word instruction did not demonstrate acceptance improvement;
-its lower cost in one pair is descriptive. Keep `review=none`; the opt-in alternative
-remains an experiment option, not an adopted default policy.
+The [fresh-solve pair](history/2026-11-19-mini-fresh-review.md) is now complete:
+both submitted and received native FAIL for USD1.3422995 total. Both passed 166
+public tests; A passed 7/8 known diagnostics and B passed 5/8. B's assertion checked
+SQL parsing behavior but missed a minimum-delimiter condition bypass introduced by
+its new partial-match return. The shared input-loss failure also exists on the
+original base. No fresh-solve advantage was demonstrated; keep `review=none`.
 
-The [fixed-patch diagnostic](history/2026-11-19-mini-fixed-review.md) found the
-selected duplication defect with the assumption-falsification instruction (B),
-while the existing instruction (A) tested different states and missed it. Both
-reviewed the same read-only patch. B's exact probe failed on the patch and passed
-on the original public base. Total cost was USD1.0407155; A reached 30 calls after
-printing a negative draft, while B submitted after 27 calls.
+The user requested a frozen-instruction comparison on new dev-train tasks.
+[Preparation](history/2026-11-19-mini-review-transfer.md) selected pvlib-1606 and
+pydicom-1694 from public scope before the SQLFluff outcomes. Pvlib is deferred:
+the existing image cannot import the original base due to NumPy 2 incompatibility.
+Pydicom is ready for one separately scoped A/B pair, with unchanged instructions,
+26 passing original public tests and a reproduced public suppression defect.
+Its proposed USD3 allocation is not authorized. No extra planner, memory, prompt
+revision or submission gate is selected, and no generalization claim is made.
 
-This is a favorable local counterexample-selection signal on one selected defective
-patch, not a fresh repair or a general success-rate result. Keep `review=none` as
-the solving baseline. The user requested the next [fresh-solve comparison](history/2026-11-19-mini-fresh-review.md)
-on the same public task, followed by a frozen-instruction comparison on new dev-train
-tasks. The current preparation compares the existing and assumption instructions
-from the original source, with no prior patch or counterexample in solver context.
-Preparation is complete: 60 focused checks, 1,320 fast checks (one skip), Ruff and
-real isolated smoke passed. No new paid scope is authorized yet. The earlier
-legacy transaction test failure did not reproduce in this run; no fix is claimed.
+Runtime validation: 60 focused checks, 1,320 fast checks (one skip), Ruff and real
+isolated mock smoke passed. The earlier legacy transaction test failure did not
+reproduce in that run; no fix is claimed. New-task preparation makes no API calls.
 
 ## Execution boundaries
 
-All paid allocations, including the earlier USD3 scopes and fixed-review USD2 scope,
+All paid allocations, including the fresh-solve USD3 and fixed-review USD2 scopes,
 are closed. Unspent budget does not authorize further calls. Live work needs an exact
 task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,

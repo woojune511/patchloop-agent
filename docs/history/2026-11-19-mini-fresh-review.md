@@ -1,8 +1,9 @@
 # Fresh-solve review comparison
 
-Status: READY / LIVE NOT_RUN, 2026-11-19. The user requested one full-solve comparison on the
-same task, then a comparison on new dev-train tasks with the instruction fixed.
-This record covers the first pair. No new paid allocation is authorized yet.
+Status: CLOSED, 2026-11-19. The user authorized one full-solve pair on the same
+task for USD3 total. Both arms submitted and received native FAIL. B's patch
+introduced two additional failures in the frozen public diagnostics.
+The allocation is closed after USD1.3422995; no further calls are authorized.
 
 ## Problem, evidence and question
 
@@ -40,7 +41,7 @@ No extra review phase, finish gate, task-specific hint or later reminder is adde
   `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`, source archive, image and evaluator.
 - Model: `gpt-5.4-2026-03-05`, xhigh; desired output ceiling 25,000, input bound
   250,000. Credentials: `C:/Users/geonj/Documents/PatchLoop/.env`, host only.
-- Proposed allocation: one fresh solve each, serial A then B, USD1.50 per arm and
+- Approved allocation: one fresh solve each, serial A then B, USD1.50 per arm and
   USD3 total. No cap transfer, resume, automatic retries or additional attempts.
 - Each arm: 40 model calls, 100 bash actions and 1,470 solver seconds. The unchanged
   native evaluator has its separate 330-second allowance after solver cleanup.
@@ -52,7 +53,7 @@ No extra review phase, finish gate, task-specific hint or later reminder is adde
 
 The A comparator here is the existing review instruction, not the default
 `review=none` policy. Default solving behavior stays unchanged. Previous allocations
-are closed; the proposed USD3 requires fresh exact user authorization.
+are closed. The user separately approved this exact USD3 pair before dispatch.
 
 ## Outcomes and public checks
 
@@ -118,5 +119,97 @@ any paid dispatch. The user must approve that scope; preparation is not approval
   task, solver/native cleanup CONFIRMED. This is integration evidence only; provider
   calls and API spend were zero.
 
-No paid request has been dispatched for this comparison. No new-task live scope
-has been selected or authorized.
+## Live execution and results
+
+Runtime commit: `2343843237067577b89bdda8de48537bdab565ed`.
+Scope: `sha256:61e0a529b422c2b314f7e434c765e6dee502a4c7fb87f01fd82c2252bcfe4b7b`.
+The exact request hashes, configuration identities and public protocol are bound
+in `execution-scope.json`; `authorization.json` records the user's approval.
+The runtime stayed frozen through both solves. No extra attempt was made.
+
+| Outcome | A: existing review | B: assumption falsification |
+| --- | --- | --- |
+| Explicit submission / patch scope | Yes / PASS | Yes / PASS |
+| Independent native outcome | FAIL | FAIL |
+| Original SQL: no RuntimeError | PASS | PASS |
+| Existing public tests | 166 passed, 1 deselected | 166 passed, 1 deselected |
+| Four minimum-delimiter diagnostics | 4 passed | 3 passed, 1 failed |
+| Three condition-interaction diagnostics | 2 passed, 1 failed | 1 passed, 2 failed |
+| Exact prior two-segment probe | PASS | PASS |
+| Total known public diagnostics | 7/8 passed | 5/8 passed |
+| Model calls / bash actions | 26 / 43 | 29 / 44 |
+| API cost, USD | 0.686829 | 0.6554705 |
+| Invocation elapsed seconds | 330.14 | 308.61 |
+
+Both solver and native cleanup were CONFIRMED, accounting was known, and neither
+arm stopped for resource exhaustion or uncertainty. Total cost was USD1.3422995,
+55 model calls and 87 bash actions. The unused USD1.6577005 is closed, not available
+for another experiment. Time and cost differences are descriptive observations.
+
+Submitted patch hashes:
+
+- A: `sha256:701a7449671b4cad4a4d0ed928a73d641fcd46cb15290eb1d4837def5a7818b0`.
+- B: `sha256:730eaf4f2040e8a9be314938f27e48f63652b40a8133847889cc8ab73676e54b`.
+
+## Public mechanism and observable review behavior
+
+A adds a helper that returns the accumulated prefix and remaining buffer together
+as unmatched input on selected failure paths. It leaves the minimum-delimiter
+failure exits unchanged. Its first version returned a partial match; an existing
+public trailing-delimiter test failed at bash action 33. A revised the helper at
+action 35 and reran the focused and larger public suites successfully. This is an
+observable check, revision and recheck sequence under the existing instruction.
+
+B adds early partial-match returns for empty content before a delimiter. It fixes
+the reported crash, but returns before enforcing the minimum-delimiter condition.
+For `bar..bar` with minimum 3, it matches `bar.` when the grammar should not match;
+the two frozen cases exercise this with trailing delimiters allowed and disallowed.
+These failures are introduced by B. Both patches also leave a pre-existing failure
+where `bar.bar END` with minimum 2 returns only `bar END`, losing part of the input.
+
+A post-run original-source control, using the same eight public diagnostics, passed
+7/8 and reproduced that shared input-loss failure. It distinguishes the retained
+defect from B's two new minimum-condition regressions. This control is labeled
+post-run; it does not change the frozen outcomes or claim a new independent sample.
+
+B did inspect existing minimum/trailing tests and tried a direct `bar..bar` probe.
+After two helper/import mistakes, action 29 ran it without `min_delimiters` and
+printed the dropped prefix on the original source. After the patch, action 39
+asserted that `select 1; -- gap\n;` retained a parsed statement terminator and
+reported the extra chunk as unparsable. That assertion passed, but did not exercise
+the minimum condition bypassed by the new success path. No subsequent source edit
+or check covered the two failing minimum cases before submission.
+
+The exact assigned instruction was present in every model dispatch in both arms.
+These observations come from public commands, outputs and diffs, not private
+reasoning. They support a concrete coverage gap in B's chosen check. They do not
+establish that the wording caused that gap or that B never considered other cases.
+Passing the prior two-segment duplication probe is also limited: these new patches
+do not apply the old defective helper on that branch.
+
+## Decision, limits and next question
+
+The favorable fixed-patch review signal did not transfer to this one fresh-solve
+pair. Neither instruction produced an accepted repair, and B had more observed
+public defects. The adoption criterion was not met. Keep `review=none` as the
+solving baseline; neither experimental review option is adopted.
+
+One pair on a repeatedly inspected development task cannot estimate relative
+accuracy, establish a cost advantage, or reject the instruction universally.
+The native FAIL reasons remain unknown: only aggregate outcomes were inspected.
+The public mechanism is independently reproducible without private tests.
+
+The user also requested a frozen-instruction comparison on new dev-train tasks.
+Tasks 4 (pvlib-1606) and 9 (pydicom-1694) were preselected from public scope in two
+other repositories before these outputs were available; no prior native outcomes
+were used for selection. Preparing that comparison answers whether this pattern
+persists outside SQLFluff without further wording changes. Its API scope remains
+separate and requires a new explicit allocation; unused funds do not carry forward.
+
+Evidence: `comparison-summary.json`, `analysis.json`, `audit-{A,B}.json`,
+`public-actions-{A,B}.json`, `public-{A,B}/` and `original-control/` under the
+external evidence root. The final audit validates only `run_dev_*.jsonl` journals;
+an initial broad file enumeration rejected a differently named native journal
+before reading it. The corrected public audit completed without changing any run.
+All runs remain official=false and claim-ineligible; registered-tool safety is
+NOT_RUN. No private test bodies or reference patch were inspected.
