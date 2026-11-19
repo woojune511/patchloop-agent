@@ -7,7 +7,9 @@ Updated: 2026-11-19. Source owns behavior; historical reports are evidence, not 
 Pause new experiments and research harness differences first, as requested on
 2026-11-19. The [first GPT-5.4 research review](history/2026-11-19-gpt54-harness-research.md)
 identifies independent validation and Codex execution/context management as reading
-priorities. Reported higher scores do not yet justify a policy change or a paid run.
+priorities. The [icat follow-up](history/2026-11-19-icat-validation-research.md) finds
+public implementation and Sonnet component comparisons, but does not establish a
+GPT-5.4 isolation effect. No policy change or paid run is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -47,9 +49,14 @@ submission. Keep `review=none`; none of these comparisons supports policy adopti
 
 The external research separates matching GPT-5.4/xhigh reports from other-effort
 comparisons. Codex scored higher than mini on SWE Atlas v1; icat reported a higher
-SWE-bench Pro result, but its mini baseline, costs and accessible implementation
-are incompletely matched. Broader LoopsBench results use mixed effort settings.
-These are published findings, not local reproductions or isolated causal effects.
+SWE-bench Pro result, but its mini baseline and costs are incompletely matched.
+The icat code separates role histories and normally containers; strict information
+filtering and test immutability are not enforced. Additional Sonnet 4.5 results
+favor separation, with archived-baseline and configuration/provenance limits.
+Our fixed-patch reviews already had fresh histories; original-first test design
+and feedback into repair are the remaining structural differences to understand.
+Broader LoopsBench results use mixed effort settings. These findings are not local
+performance reproductions or an isolated GPT-5.4 causal effect.
 
 The active question is whether our failures reflect biased verification, weak
 contract understanding, or insufficient useful work within the budget. Read the
