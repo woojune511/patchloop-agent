@@ -4,12 +4,12 @@ Updated: 2026-11-19. Source owns behavior; historical reports are evidence, not 
 
 ## Active decision
 
-Prepare the user-selected [patch-visibility diagnostic](history/2026-11-19-mini-patch-visibility.md).
-Both agents design tests on the original source; only A receives the fixed public
-candidate diff. Freeze tests before isolated original/candidate replay. This follows
-the [icat research](history/2026-11-19-icat-validation-research.md), but does not copy
-its multi-agent scaffold. Preparation is authorized; the exact new paid scope is
-awaiting approval. No solving-policy change is selected.
+Keep full-solving `review=none`. The completed
+[patch-visibility diagnostic](history/2026-11-19-mini-patch-visibility.md) found no
+additional defect-discovery benefit from hiding the candidate diff in one selected
+SQLFluff case. Both agents designed tests on original source, reproduced the reported
+bug, and missed the fixed candidate's known regression. The USD2 allocation is closed
+at USD1.5613055; no further paid run or policy change is selected.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -58,21 +58,24 @@ and feedback into repair are the remaining structural differences to understand.
 Broader LoopsBench results use mixed effort settings. These findings are not local
 performance reproductions or an isolated GPT-5.4 causal effect.
 
-The active question is whether candidate-diff exposure changes valid defect discovery
-when source state, prompt and limits are held fixed. The known SQLFluff patch is a
-small diagnostic, not an unseen sample or a repair-gain experiment. Diff can supply
-useful localization as well as bias; neither mechanism is assumed in advance.
+In the visibility pair, both models received existing tests for `allow_trailing=False`
+and `min_delimiters`, but neither turned those settings into a new regression
+assertion. B reached the relevant low-level grammar while retaining
+`allow_trailing=True`. How available public contracts become discriminating test
+cases remains unresolved; information was delivered, but model understanding and
+the causal bottleneck were not established. This does not reject independent
+validation generally or measure end-to-end repair gain.
 
-Visibility preparation: 49 focused checks, six documentation checks, Ruff and
-1,339 fast checks (one skip) passed. Scripted A/B confirmed original-only design,
-the intended diff disclosure, frozen capture and isolated original/candidate replay.
-This is integration evidence, not autonomous review quality. The earlier intermittent
-legacy transaction failure remains unfixed.
+Visibility validation: 49 focused checks, six documentation checks, Ruff and
+1,339 fast checks (one skip) passed. Scripted A/B and the live pair confirmed
+original-only design, intended diff disclosure, frozen capture and isolated replay.
+Both live arms submitted within their limits; billing and cleanup are confirmed.
+The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid allocations, including both fresh-solve USD3 and both fixed-review USD2 scopes,
-are closed. Unspent budget does not authorize further calls. Live work needs an exact
+All paid allocations, including the visibility USD2 scope, are closed.
+Unspent budget does not authorize further calls. Live work needs an exact
 task/model/credential/repeat/cap scope.
 Count immediately before dispatch, use zero retries and stop on count, transport,
 billing or cleanup uncertainty. Never pull/build evaluator images automatically.
