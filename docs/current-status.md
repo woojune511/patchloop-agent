@@ -94,8 +94,10 @@ those inputs. For `bar . bar . .`, the operator measured match length zero on
 original and four on candidate with `allow_trailing=False`. The completed fixed pool
 follow-up shows one model selection with the same kind of preservation check.
 Pydicom supplied a structured contrast between retrieval and conversion errors.
-The branch-first selection still treated the enclosing `try` as sufficient.
-The open question is how to check which operation and state make a path differ.
+The [response audit](history/2026-11-20-mini-selection-pydicom-audit.md) verified
+delivery of the branch-first policy and all candidates. B described successful
+retrieval on its chosen path and gave no reason for excluding the retrieval-error
+case. The open question is how to check which operation and state make a path differ.
 Causal discovery advantage, repair gain and generalization remain unestablished.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
