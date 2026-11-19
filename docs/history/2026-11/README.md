@@ -22,3 +22,4 @@
 - [Audit of the pydicom B selection rationale](../2026-11-20-mini-selection-pydicom-audit.md)
 - [Required candidate comparison table on pydicom-1694](../2026-11-20-mini-selection-pydicom-table.md)
 - [Fresh repeats of the pydicom candidate table comparison](../2026-11-20-mini-selection-pydicom-table-repeat.md)
+- [Compact candidate table follow-up on pydicom-1694](../2026-11-20-mini-selection-pydicom-table-compact.md)

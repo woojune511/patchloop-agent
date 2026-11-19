@@ -34,6 +34,10 @@ Two [fresh matched repeats](history/2026-11-20-mini-selection-pydicom-table-repe
 qualified both A selections and neither B selection. B identified C08 in both
 replies but encountered a prompt/validator type mismatch and an output limit.
 The table did not improve completed selection in this sample.
+The [compact B follow-up](history/2026-11-20-mini-selection-pydicom-table-compact.md)
+required a string and a one-line row for each candidate. One of two attempts
+completed with a qualifying C08 check. The other spent its full 12,000-token
+allowance on reasoning before returning any text.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -109,7 +113,9 @@ retrieval on its chosen path and gave no reason for excluding the retrieval-erro
 case. A later table made the changed operation and candidate comparison explicit.
 Both arms chose the changed route in that pair. The repeats exposed two ways
 the table can fail to complete despite pointing to the relevant case. Selection
-reliability, repair gain and generalization remain unestablished.
+reliability, repair gain and generalization remain unestablished. The compact
+B follow-up demonstrates a valid format in one response and continued output
+exhaustion in the other.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
@@ -121,7 +127,7 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid scopes are closed. The pydicom table repeats settled USD0.469113.
+All paid scopes are closed. The compact pydicom follow-up settled USD0.345368.
 The initial SQLFluff B timed out after dispatch and its cost remains unknown.
 Unused reservations and prior allocations do not authorize another attempt.
 Live work needs an exact task/model/credential/repeat/cap scope.
