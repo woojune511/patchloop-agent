@@ -42,6 +42,10 @@ The [high effort follow-up](history/2026-11-20-mini-selection-pydicom-table-high
 changed only the effort setting. Both attempts produced a qualifying C08
 selection at the same ceiling and used fewer reasoning tokens than the compact
 xhigh pair. One response used multiline rows. This is local completion evidence.
+The [high effort comparison](history/2026-11-20-mini-selection-pydicom-high-comparison.md)
+also qualified both branch-first A selections. Compact B added candidate
+comparison records and used more output tokens. There was no observed selection
+advantage in this fixed pool at high effort.
 
 Start new agent development from mini-SWE-agent, as requested on 2026-11-19.
 Use the pinned upstream DefaultAgent, SWE-bench prompts, linear history and bash
@@ -119,8 +123,8 @@ Both arms chose the changed route in that pair. The repeats exposed two ways
 the table can fail to complete despite pointing to the relevant case. Selection
 reliability, repair gain and generalization remain unestablished. The compact
 B follow-up demonstrates a valid format in one response and continued output
-exhaustion in the other. High effort completed both selections in the next
-two attempts. The effect beyond this fixed pool remains open.
+exhaustion in the other. At high effort, two attempts under each policy chose
+the same qualifying case. The effect beyond this fixed pool remains open.
 
 Preservation diagnostic validation: 67 focused/documentation checks, Ruff and 1,351
 fast checks (one skip) passed. Scripted smoke and live execution confirmed original-only
@@ -132,7 +136,7 @@ The earlier intermittent legacy transaction failure remains unfixed.
 
 ## Execution boundaries
 
-All paid scopes are closed. The high effort follow-up settled USD0.205415.
+All paid scopes are closed. The two high effort A calls settled USD0.060988.
 The initial SQLFluff B timed out after dispatch and its cost remains unknown.
 Unused reservations and prior allocations do not authorize another attempt.
 Live work needs an exact task/model/credential/repeat/cap scope.
