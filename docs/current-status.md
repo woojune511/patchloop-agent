@@ -29,11 +29,12 @@ commands. Repository contributor guidance is separate from solver prompts.
 
 ## Unresolved problems and next-work criterion
 
-The feedback diagnostic reached local revision/rechecking in B, but neither arm
-submitted within its 16-call allowance; independent final checks were `NOT_RUN`.
-Whether this sequence reaches submission and independent checks in a bounded fresh
-solve remains unresolved. More calls do not guarantee success or authorize a retry.
-Selection stability, end-to-end repair gain and transfer also remain open.
+The feedback follow-up with standard limits reached submission and passed all three
+planned public checks in both arms. A separate replay of an existing public boundary
+case passed original/A but failed B: its trailing-match helper bypasses the minimum
+delimiter requirement. The remaining gap is preserving interacting preconditions on
+new success returns; fixing the supplied failure did not establish full correctness.
+No comparative repair gain, native acceptance or transfer has been established.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
@@ -47,6 +48,8 @@ unresolved and separate from the mini baseline.
   and external-research records, including intermediate follow-ups.
 - [Feedback pair](history/2026-11-21-mini-feedback.md): local revision/recheck with
   no submissions or independent final grades; no comparative repair-quality result.
+- [Standard-limit follow-up](history/2026-11-21-mini-feedback-standard-limits.md):
+  both submitted and passed planned checks; B failed a separate existing boundary case.
 - [Preservation diagnostic](history/2026-11-20-mini-preservation.md): complete
   instruction delivery with protocol and case-selection failures.
 - [High effort selection comparison](history/2026-11-20-mini-selection-pydicom-high-comparison.md):
@@ -54,7 +57,8 @@ unresolved and separate from the mini baseline.
 
 ## Execution boundaries
 
-All paid scopes are closed. The feedback pair's billing and cleanup are known.
+All paid scopes are closed. The standard-limit pair settled USD1.283741; its billing
+and cleanup are known. Unused funds are closed, and no solving policy was adopted.
 The separate [SQLFluff selection timeout](history/2026-11-20-mini-selection-ab.md)
 still has unknown billing. Unused funds and prior approvals authorize no new attempt.
 Live work needs an exact task/model/credential/repeat/cap scope. Count immediately
