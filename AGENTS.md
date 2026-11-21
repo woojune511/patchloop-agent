@@ -1,8 +1,9 @@
 # PatchLoop Agent Guide
 
-This file stays at the repository root because agent tooling discovers it here.
-It applies to the entire repository. Detailed implementation guidance lives in
-the hidden [`.agent/guide.md`](.agent/guide.md).
+These repository-wide instructions govern development of PatchLoop; they are not
+injected into public-task solver prompts. Implementation contracts live in
+[mini-SWE](.agent/mini-swe.md) for active work and [registered tools](.agent/guide.md)
+for the retained `dev`/`repair` commands.
 
 항상 눈앞의 문제만을 해결하려 하지 말고 근본적인 원인과 해결책을 생각해야 한다.
 과하게 방어적인 개발을 하면 안 된다.
@@ -30,7 +31,7 @@ its use.
 
 - Every current run is `official=false`.
 - Cross-run memory, validation/held-out tuning, and claim execution are disabled;
-  bounded run-local working notes remain available.
+  bounded run-local working notes remain available in registered-tool runs.
 - Historical Rapid executables are absent; historical artifacts are immutable.
 - Normal fixes do not create Work Items, candidates, qualifications, activations,
   adoptions, rehearsals, or runtime versions.
@@ -38,19 +39,22 @@ its use.
 ## Required reading
 
 1. Read the bounded `docs/current-status.md` snapshot for current authority.
-2. Read only the relevant section of `.agent/guide.md` and source for implementation detail.
-3. Use the human docs under `docs/` only when product, operation, or evidence
+2. For active mini development, read the relevant section of `.agent/mini-swe.md`,
+   then its linked source/tests. Read opt-in review contracts only for that diagnostic.
+3. For retained `dev`/`repair` changes, read the relevant section of `.agent/guide.md`
+   and source. Their gates, memory and recovery policies do not apply to mini.
+4. Use the human docs under `docs/` only when product, operation, or evidence
    context is needed. Do not concatenate all documentation into task context;
    keep historical directories out of routine current-document searches.
-4. Search `docs/history/README.md` and matching historical passages only when a
+5. Search `docs/history/README.md` and matching historical passages only when a
    specific evidence question requires them. `docs/history/` and `docs/archive/`
    are never current instructions; past next steps and approvals do not carry forward.
 
 ## Hard gates
 
 1. Never project private specs, hidden tests, reference patches, or evaluator
-   details into agent context.
-2. Allow general bash commands only inside a disposable public-task container.
+   details into solver context.
+2. Allow solver bash commands only inside a disposable public-task container.
    Do not expose host mounts, Docker sockets, credentials or private evaluator data.
    Enforce network isolation and bounded execution resources outside the agent loop.
    Existing registered-tool commands retain their own tool contracts.
@@ -63,7 +67,7 @@ its use.
    repeat count, and positive invocation-wide cap.
 6. Count cost immediately before dispatch, use zero SDK retries, and stop all
    repetitions on count, transport, or billing uncertainty.
-7. Never start Docker Desktop or pull/build an evaluator image automatically.
+7. Never pull/build an evaluator image automatically.
 8. Do not alter historical `reports/`, `experiments/`, `docs/archive/`, or closed
    `docs/history/` records. Add a separate follow-up when an interpretation changes.
 9. Separate implemented, locally tested, live-executed, and claim-producing evidence.
@@ -84,6 +88,9 @@ its use.
    removing an ineffective rule before adding prompts, state, tools, or gates;
    keep added complexity proportional to the demonstrated problem.
    Do not automatically continue the latest experiment or prescribe memory.
+   Before a context change, inspect actual model requests to distinguish missing,
+   truncated or stale evidence from delivered evidence not reflected in subsequent
+   actions. Delivery alone does not establish understanding or use.
 3. Modify `dev-head` directly; update contracts and docs in the same change.
    Replace stale current status; keep only the active decision, unresolved problem,
    and evidence links there. Record significant completed investigations once in
@@ -105,6 +112,7 @@ its use.
 5. Recheck public/private, cost, external-state, and historical-byte boundaries.
 6. Commit a small coherent change and report both executed and unexecuted work.
 
-Done means success and important failures are tested, focused validation remains
-under two minutes, mock smoke reaches isolated evaluation, and no unsupported
-quality or generalization claim is made.
+For runtime changes, done means success and important failures are tested and mock
+smoke reaches isolated evaluation. Docs-only changes use the documentation checks;
+validation/config changes also run the affected checks. Keep focused validation under
+two minutes and make no unsupported quality or generalization claim.

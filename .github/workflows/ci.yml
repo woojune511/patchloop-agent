@@ -19,7 +19,7 @@ jobs:
           version: "0.13.5"
           python-version: "3.12"
       - run: uv sync --extra dev --locked
-      - run: uv run --locked ruff check patchloop tests
+      - run: uv run --locked ruff check patchloop tests diagnostics
       - run: >-
           uv run --locked pytest tests
           -n 4 --dist loadfile --max-worker-restart 0

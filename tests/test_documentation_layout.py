@@ -23,6 +23,7 @@ CURRENT_DOC_BYTE_LIMITS = {
     "docs/operations.md": 16_000,
     "docs/evidence.md": 8_000,
     ".agent/guide.md": 16_000,
+    ".agent/mini-swe.md": 12_000,
     "docs/history/README.md": 6_000,
 }
 
@@ -48,9 +49,10 @@ def test_quick_manifest_cannot_select_the_repository_root() -> None:
 
 def test_agent_detail_is_hidden_but_discoverable() -> None:
     root = repository_root()
-    guide = root / ".agent" / "guide.md"
-    assert guide.is_file()
-    assert ".agent/guide.md" in (root / "AGENTS.md").read_text(encoding="utf-8")
+    instructions = (root / "AGENTS.md").read_text(encoding="utf-8")
+    for relative_path in (".agent/mini-swe.md", ".agent/guide.md"):
+        assert (root / relative_path).is_file()
+        assert relative_path in instructions
 
 
 def test_current_guidance_has_bounded_read_cost() -> None:
@@ -85,6 +87,7 @@ def test_current_local_markdown_links_resolve() -> None:
         root / "README.md",
         root / "AGENTS.md",
         root / ".agent" / "guide.md",
+        root / ".agent" / "mini-swe.md",
         root / "data" / "STRESS_SENTINELS.md",
         root / "docs" / "history" / "README.md",
         *(root / "docs" / name for name in HUMAN_DOCS),

@@ -1,8 +1,8 @@
 # Run and validate
 
-See [status](current-status.md) for baseline/questions, [guide](../.agent/guide.md)
-for contracts and [history](history/README.md) for past evidence. Historical approvals
-do not authorize current runs.
+See [status](current-status.md) for current decisions, [mini](../.agent/mini-swe.md)
+for the active contract and [registered tools](../.agent/guide.md) for `dev`/`repair`.
+The [history index](history/README.md) is evidence; past approvals authorize no new runs.
 
 ## Active mini-SWE baseline
 
@@ -12,7 +12,8 @@ Use the [explicit request contract](../.agent/mini-swe.md):
 uv run --locked python -m diagnostics.mini_swe --request C:/pt/<request>.json
 ```
 
-One fresh attempt per invocation. The sections below describe retained registered-tool commands.
+One fresh attempt per invocation. State and local verification below apply to both
+runtimes; later command/policy sections describe retained registered-tool paths.
 
 ## State and temporary workspaces
 
@@ -27,8 +28,9 @@ after its processes exit and diagnosis ends; never sweep parent directories.
 
 ## Local verification
 
-Run focused tests, Ruff, the fast suite and mock smoke as relevant. Keep focused
-validation below two minutes. This test path needs no provider or Docker call.
+Docs-only: `tests/test_documentation_layout.py`; config changes: affected checks.
+Runtime changes: focused tests, Ruff and quick, which includes isolated mock smoke.
+Keep focused checks under two minutes. This path needs no provider or Docker call.
 
 ```powershell
 $testId = 't' + [guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -36,21 +38,17 @@ $testRoot = Join-Path 'C:\pt\tmp' $testId
 $testReport = Join-Path 'C:\pt\validation' ($testId + '.xml')
 New-Item -ItemType Directory -Force -Path 'C:\pt\tmp', 'C:\pt\validation' | Out-Null
 uv sync --extra dev --locked
-uv run ruff check patchloop tests
-uv run --locked pytest tests -n 4 --dist loadfile --max-worker-restart 0 --durations=20 --basetemp $testRoot --junitxml $testReport
+uv run --locked ruff check patchloop tests diagnostics
+uv run --locked pytest '@tests/quick.txt' --basetemp $testRoot --junitxml $testReport
 # After pytest and its children exit, recycle only $testRoot.
 ```
 
-For focused checks select relevant files and omit `-n 4`. Freeze runtime while testing.
-Full-suite workers keep files together, use separate basetemps and cannot restart.
-Independent invocations need separate roots. Record commands, results and unexecuted
-checks; old suite totals do not verify current changes.
+Use unique basetemps and freeze runtime while testing. Broad changes need the
+[full regression command](../.agent/guide.md#shared-validation-checklist).
+CI runs the full suite on Windows/Linux Python 3.12 with four file-grouped workers
+and no worker restarts, plus Ruff, task validation and mock smoke.
 
-CI: PRs/`main`, Windows/Linux Python 3.12, four file-grouped workers, task validation,
-mock smoke and Ruff. Logs retain 20 slowest phases; JUnit persists 14 days even on failure.
-`--locked` rejects lock drift. Parallelism preserves selection and Docker opt-in.
-
-## Mock end-to-end
+## Registered-tool mock end-to-end
 
 ```powershell
 $env:PATCHLOOP_STATE_ROOT = 'C:\patchloop-state'
@@ -182,8 +180,8 @@ Before dispatch:
 - The credential file contains only one `OPENAI_API_KEY=...` assignment and must
   remain untracked. The SDK receives it directly; task subprocesses do not.
 - The evaluator image must already be local at the required digest. Enabled probes
-  also require the separate clean Python image and trusted wrapper. Never start
-  Docker Desktop or pull/build an image automatically; no evaluator-image fallback.
+  also require the separate clean Python image and trusted wrapper. Never pull/build
+  an evaluator image automatically; no evaluator-image fallback.
 - Confirm current applicable pricing before a paid comparison. Unknown model
   pricing fails closed. Exact input counting happens immediately before dispatch;
   one ledger covers every repetition under the invocation-wide cap.

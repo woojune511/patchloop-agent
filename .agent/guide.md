@@ -1,17 +1,9 @@
-# Implementation guide
+# Registered-tool implementation guide
 
 See [AGENTS.md](../AGENTS.md) and [status](../docs/current-status.md).
-Source/tests own behavior. Read relevant sections only.
-
-## Choosing the next improvement
-
-Apply fixes together and run full tasks; isolate only unresolved design decisions.
-Keep evidence in history and active decisions in current status.
-
-## Active mini-SWE starting point
-
-Use [mini-SWE](mini-swe.md) and `diagnostics/mini_swe.py` for new baseline work.
-The remaining guide describes the retained registered-tool `dev`/`repair` commands.
+For active mini development, use the [mini-SWE contract](mini-swe.md) and its source map.
+This guide covers retained `dev`/`repair` commands; their gates and context/recovery
+policies do not apply to mini. Source/tests own behavior. Read relevant sections only.
 
 ## Source map
 
@@ -219,7 +211,7 @@ Public [repair and repair-verify](../examples/repair/README.md) return public ev
 acceptance `NOT_RUN`. Verification compares unchanged submitted tests without a model.
 Live repair requires exact public-request/cost approval; live dev requires dev-train.
 
-## Validation checklist
+## Shared validation checklist
 
 Use quick plus changed-owner tests; broad integrations require full regression.
 Quick includes isolated mock smoke; do not repeat it. Slow A/B matrices stay in
@@ -228,10 +220,10 @@ Keep focused validation under two minutes and freeze runtime during provenance c
 Use short unique external basetemps; never sweep durable evidence or a parent directory.
 
 ```powershell
-uv run ruff check patchloop tests
-uv run --locked pytest @tests/quick.txt --basetemp C:\pt\tmp\<short-id>
+uv run --locked ruff check patchloop tests diagnostics
+uv run --locked pytest '@tests/quick.txt' --basetemp C:\pt\tmp\<short-id>
 # Changed owner: request construction/correction (short local selection)
-uv run --locked pytest @tests/request-correction.txt --basetemp C:\pt\tmp\<other-id>
+uv run --locked pytest '@tests/request-correction.txt' --basetemp C:\pt\tmp\<other-id>
 # Full regression when warranted:
 uv run --locked pytest tests -n 4 --dist loadfile --max-worker-restart 0 --basetemp C:\pt\tmp\<short-id>
 ```

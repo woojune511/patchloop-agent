@@ -11,7 +11,8 @@ for actual outputs, then follow its links to original patches, tests, and design
 | Product goals and architecture | [Product](product.md) |
 | Run, validate, prepare, or resume | [Operations](operations.md) |
 | Interpret results and claim limits | [Evidence](evidence.md) |
-| Change an implementation contract | [Internal guide](../.agent/guide.md), then relevant source/tests |
+| Develop the active mini runtime | [Mini contract](../.agent/mini-swe.md), then linked source/tests |
+| Change retained `dev`/`repair` behavior | [Registered-tool guide](../.agent/guide.md), then relevant source/tests |
 | Explain a particular past decision or failure | [History index](history/README.md), then a matching passage |
 
 For a Korean visual walkthrough, open the [interactive system map](system/index.html)

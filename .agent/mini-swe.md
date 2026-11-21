@@ -4,6 +4,13 @@ The user selected mini-SWE-agent with free bash inside an isolated public contai
 on 2026-11-19. `diagnostics/mini_swe.py` is the active single-task entry point.
 The old registered-tool runtime and historical comparator commands remain separate.
 
+Implementation: [entry point](../diagnostics/mini_swe.py),
+[adapters](../diagnostics/mini_swe_runtime.py), and
+[contract tests](../tests/test_mini_swe_single.py). Repository contributor guidance
+is not injected into solver prompts. For baseline work, read the sections through
+"Boundary and results"; the [review section](#fixed-patch-review-diagnostic) applies
+only to opt-in diagnostics.
+
 ## Solving behavior
 
 Use upstream v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
