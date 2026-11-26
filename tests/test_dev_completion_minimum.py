@@ -143,7 +143,7 @@ def test_diagnostic_check_does_not_spend_the_old_automatic_recheck_credit():
     gateway.observation()
     narrow = select(gateway, ledger_for_slots(4), auto=True)
     assert narrow.minimum_completion_calls == 3  # edit, one requested check, finish
-    assert "replace_text" in narrow.allowed_tools
+    assert "edit_files" in narrow.allowed_tools
     assert "run_check" not in narrow.allowed_tools
     assert narrow.check_ids == ()
     funded = select(gateway, ledger_for_slots(5), auto=True)

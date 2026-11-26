@@ -151,7 +151,7 @@ def test_collector_reaches_isolated_fixture_evaluation(manifest, source, monkeyp
     args = {key: getattr(mutation, key) for key in
             ("path", "old_text", "new_text", "hypothesis", "expected_behavior")}
     args.update(occurrence=1, causal_revision=None)
-    repair = [[call("replace_text", args, "mutate")],
+    repair = [[call("edit_files", args, "mutate")],
               [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
               [call("finish_task", {}, "finish")]]
     install_sdk(monkeypatch, source, [ScriptedClient(repair), ScriptedClient(stop_steps())])

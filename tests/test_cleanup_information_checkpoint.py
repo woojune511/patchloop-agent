@@ -28,7 +28,7 @@ def failed_source(source, tmp_path_factory):
     args.update(new_text=mutation.old_text.replace("return rows", "return []"),
                 occurrence=1, causal_revision=None)
     client = continuation.ScriptedClient([
-        [call("replace_text", args, "mutate")],
+        [call("edit_files", args, "mutate")],
         [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
         *stop_steps(),
     ])
@@ -72,12 +72,13 @@ def test_nested_reference_metadata_rejected(failed_source):
 
 
 def test_restore_rejects_wrong_preimage(failed_source, tmp_path):
-    mutation = copy.deepcopy(cleanup.load(failed_source).mutation)
+    loaded = cleanup.load(failed_source)
+    mutation = copy.deepcopy(loaded.mutation)
     target = tmp_path / mutation["mutation_target_path"]
     target.parent.mkdir(parents=True)
     target.write_text("wrong source")
     with pytest.raises(ContractError, match="preimage changed"):
-        cleanup.restore_candidate(tmp_path, mutation)
+        cleanup.restore_candidate(tmp_path, mutation, store=loaded.store)
     assert target.read_text() == "wrong source"
 
 

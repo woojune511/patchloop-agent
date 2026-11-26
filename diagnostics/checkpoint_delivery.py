@@ -9,6 +9,7 @@ import copy
 import json
 
 from diagnostics.public_context_dedup import _source_bank
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.util import canonical_json, sha256_bytes
 
 REFERENCE_RULES = (
@@ -28,7 +29,7 @@ def _results(exchanges):
             result = json.loads(item["output"])
         except (KeyError, TypeError, ValueError):
             continue
-        if (isinstance(result, dict) and result.get("tool") == "replace_text"
+        if (isinstance(result, dict) and result.get("tool") in MUTATION_TOOLS
                 and result.get("status") == "succeeded"
                 and isinstance(result.get("output"), dict)):
             yield item, result

@@ -15,7 +15,7 @@ from test_compaction_episode import (
 )
 from test_compaction_episode import frozen_source_plan as frozen_source_plan
 from test_compaction_episode import source_plan as source_plan
-from test_dev_tools import mutation_call
+from test_dev_tools import file_edit_call, revise_file_edit
 from test_model_state_episode import FailOnce
 
 from diagnostics import compaction_episode as episode
@@ -288,11 +288,13 @@ def test_opt_in_failed_check_repair_recheck_and_finish(source_plan):
     packet = episode.proposal(plan, context_policy=snapshots.LATEST)
     e = initialize((plan, packet, root), sandbox=FailOnce(LocalSandbox()), clock=lambda: 0)
     episode.execute_seed(e)
-    call = mutation_call(e.gateway, action_id="repair")
-    new = call.arguments["new_text"]
-    call = call.model_copy(update={"arguments": {
-        **call.arguments, "old_text": new, "new_text": new + "\n# public fixture repair\n",
-    }})
+    call = file_edit_call(e.gateway, action_id="repair")
+    new = call.arguments["edits"][0]["new_text"]
+    call = revise_file_edit(
+        call,
+        old_text=new,
+        new_text=new + "\n# public fixture repair\n",
+    )
     adapter = CapturingAdapter([call], tag="repair")
     episode.step(e, plan.package, adapter, ledger())
     finish = CapturingAdapter([tool("finish_task", "finish")])

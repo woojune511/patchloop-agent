@@ -10,6 +10,7 @@ from diagnostics.decision_sampler import require
 from diagnostics.declaration_checkpoint import Source, disjoint
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
 from patchloop.runtime import repository_root, runtime_content_hash
@@ -56,11 +57,14 @@ def project(request):
             " Use finish_task to submit; keep any remaining uncertainty explicit.")
         factual = READY_FACT
     elif guidance["stage"] == "needs_mutation":
+        action = guidance["next_action"]
+        mutation = action.get("tool") if isinstance(action, dict) else None
         require(not guidance["submission_ready"]
-                and guidance["next_action"] == {"tool": "replace_text"},
+                and isinstance(mutation, str) and mutation in MUTATION_TOOLS
+                and action == {"tool": mutation},
                 "mutation guidance is inconsistent")
         expected = (
-            "The current candidate needs a repair. Use replace_text for a supported edit; "
+            f"The current candidate needs a repair. Use {mutation} for a supported edit; "
             "available anchor evidence does not establish a correct solution. "
             "Submission waits for a scoped patch and its required visible checks.")
         factual = (
@@ -71,13 +75,17 @@ def project(request):
         tool = guidance["next_action"]["tool"]
         require(tool in {"read_file", "search_files"} and not guidance["submission_ready"],
                 "source guidance is inconsistent")
+        mutation = next((name for name in MUTATION_TOOLS
+                         if guidance["message"].startswith(f"{name} is temporarily unavailable:")),
+                        None)
+        require(mutation is not None, "unsupported source guidance")
         expected = (
-            "replace_text is temporarily unavailable: current editable source evidence "
+            f"{mutation} is temporarily unavailable: current editable source evidence "
             f"is missing. Use {tool} on an allowed source file. After evidence is "
             "delivered, edit availability is reevaluated with remaining budgets. "
             "Submission waits for a scoped patch and its required visible checks.")
         factual = (
-            "replace_text is temporarily unavailable: current editable source evidence "
+            f"{mutation} is temporarily unavailable: current editable source evidence "
             "is missing. After evidence is delivered, edit availability is reevaluated "
             "with remaining budgets. Submission waits for a scoped patch and its "
             "required visible checks.")

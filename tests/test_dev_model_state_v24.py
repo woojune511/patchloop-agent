@@ -231,7 +231,7 @@ def test_path_feedback_is_explicit_preapply_and_durable_without_new_restrictions
     assert journal.path.read_bytes() == before
     assert target.read_bytes() == original and restarted.current_diff_hash == baseline
     policy = _tool_policy(restarted, _RunCounters(), restarted.limits)
-    assert {"read_file", "search_files", "replace_text", "stop_task"} <= policy.allowed_tools
+    assert {"read_file", "search_files", "edit_files", "stop_task"} <= policy.allowed_tools
     view = compact_model_state({"last_failed_mutation": restarted.last_failed_mutation}, [{
         "type": "function_call_output", "call_id": call.action_id,
         "output": canonical_json(result.model_dump(mode="json")),

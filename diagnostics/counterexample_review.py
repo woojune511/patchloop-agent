@@ -20,6 +20,7 @@ from patchloop.contracts import Artifact, ModelConfig
 from patchloop.dev import runner
 from patchloop.dev.conversation import history_metadata, reconstruct_state, validate_model_input
 from patchloop.dev.cost import pricing_for_model
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.dev.tools import dev_tool_schemas
 from patchloop.runtime import repository_root, runtime_content_hash
@@ -83,7 +84,8 @@ def add_review(request: dict) -> tuple[dict, dict]:
     state = reconstruct_state(items)
     names = [t["name"] for t in request["tools"]]
     require(len(names) == len(set(names)) and set(names) == set(state["available_tool_names"])
-            and {"run_probe", "replace_text", "finish_task", "stop_task"} <= set(names),
+            and {"run_probe", "finish_task", "stop_task"} <= set(names)
+            and MUTATION_TOOLS.intersection(names),
             "voluntary probe, repair and submission tools required")
     diff = state["current_diff"]
     require(bool(diff["patch"]) and state.get("workflow_gate") == "ready_to_submit",

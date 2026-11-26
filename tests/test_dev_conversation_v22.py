@@ -15,6 +15,7 @@ from test_dev_runner import (
     _patch_live_boundaries,
     _SimulatedCrash,
 )
+from test_dev_tools import file_edit_arguments
 
 import patchloop.dev.runner as runner
 from patchloop.agent.model import (
@@ -230,11 +231,11 @@ def _provider_smoke(monkeypatch, tmp_path):
     mutation = MOCK_MUTATIONS["csv-quoted-newline"]
     specs = [
         ("read_file", "read", {"path": mutation.path, "start_line": 1, "end_line": 40}, "inspect"),
-        ("replace_text", "edit", {
+        ("edit_files", "edit", file_edit_arguments({
             "path": mutation.path, "old_text": mutation.old_text, "new_text": mutation.new_text,
             "occurrence": 1, "hypothesis": mutation.hypothesis,
             "expected_behavior": mutation.expected_behavior,
-        }, "mutate"),
+        }), "mutate"),
         ("stop_task", "stop", {"reason_code": "insufficient_public_evidence",
                                "summary": "End deterministic replay test."}, "stop"),
     ]
@@ -256,7 +257,8 @@ def _provider_smoke(monkeypatch, tmp_path):
             index = len(requests)
             requests.append(copy.deepcopy(request["input"]))
             name, action_id, arguments, mode = specs[index]
-            call = ProviderCall(name, action_id, {**arguments, "turn_decision": {
+            call = ProviderCall(name, action_id, arguments if name == "edit_files" else {
+                **arguments, "turn_decision": {
                 "mode": mode, "basis": "Use the previous public observation.",
                 "evidence_goal": "Observe source" if mode == "inspect" else None,
             }})

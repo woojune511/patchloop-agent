@@ -14,6 +14,7 @@ from diagnostics.segmented_input_audit import verify_turn
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact
 from patchloop.dev import runner
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root, runtime_content_hash
 from patchloop.task_loader import load_public_task
@@ -53,7 +54,7 @@ def load(source, turn_id):
             and DevJournal.unresolved_input_count(view) is None,
             "uncertain inherited provider/count")
     require(not any(e["event_type"] == "action_started"
-                    and e["payload"]["tool"] == "replace_text" for e in prefix),
+                    and e["payload"]["tool"] in MUTATION_TOOLS for e in prefix),
             "unchanged-base checkpoint required")
     usage = [e["payload"] for e in prefix if e["event_type"] == "provider_call_finished"]
     require(usage and all(type(p.get("cost_nanos")) is int and p["cost_nanos"] >= 0

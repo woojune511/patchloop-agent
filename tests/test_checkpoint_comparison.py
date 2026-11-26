@@ -76,7 +76,7 @@ def test_four_rows_keep_frozen_input_and_only_charge_new_usage(prepared, source,
     args = {k: getattr(mutation, k) for k in
             ("path", "old_text", "new_text", "hypothesis", "expected_behavior")}
     args.update(occurrence=1, causal_revision=None)
-    repair = [[call("replace_text", args, "mutate")],
+    repair = [[call("edit_files", args, "mutate")],
               [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
               [call("finish_task", {}, "finish")]]
     clients = [continuation.ScriptedClient(steps) for steps in

@@ -5,7 +5,7 @@ import json
 import pytest
 from test_dev_probe_action_replay import restore
 from test_dev_segments import configured, records
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_arguments, mutation_call, read_calls
 from test_diagnosis_request import focused
 from test_judgment_integration import diagnostic_probe
 from test_probe_purpose import probe
@@ -111,9 +111,12 @@ def test_next_diagnostic_request_retains_entrypoint_and_caller_test_source(
         "reason_code": "insufficient_public_evidence",
         "summary": "Local source-delivery control ends without claiming a repair.",
     })
+    wrong = wrong_edit()
+    edit = RequestedTool(name="edit_files", action_id=wrong.action_id,
+                         arguments=file_edit_arguments(wrong.arguments))
     steps = iter([read_calls()[1], diagnostic_probe(smoke_package.public, "original",
                                                    corrected=True),
-                  wrong_edit(), *reads, focused("one-diagnosis"), stop])
+                  edit, *reads, focused("one-diagnosis"), stop])
 
     class Script:
         def next_turn(self, context, tools):

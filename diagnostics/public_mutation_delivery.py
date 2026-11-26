@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.native_sources import PUBLIC_EVIDENCE_KIND, public_exchanges
 from patchloop.errors import ContractError
 
@@ -26,7 +27,7 @@ def delivered_mutation(state: dict, native: list[dict]) -> tuple[dict, str | Non
         mutation = result["output"]["mutation"]
         valid = (
             result["action_id"] == action_id
-            and result["tool"] == "replace_text" and result["status"] == "succeeded"
+            and result["tool"] in MUTATION_TOOLS and result["status"] == "succeeded"
             and isinstance(mutation, dict) and isinstance(mutation.get("diff_hash"), str)
             and result["output"]["worktree_diff_hash"] == mutation["diff_hash"]
             and all(current[key] == mutation.get(key) for key in current

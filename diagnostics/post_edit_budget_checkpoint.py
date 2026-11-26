@@ -17,6 +17,7 @@ from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact, PublicTask
 from patchloop.dev import runner
 from patchloop.dev.cost import usd_to_nanos
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root, runtime_content_hash
 from patchloop.util import canonical_json, sha256_bytes, sha256_json
@@ -60,7 +61,7 @@ def load(source: Source):
     require(public.split == "dev-train" and public.task_id == envelope.task_id
             and public.task_version == envelope.task_version, "public task identity changed")
     accepted = next(e for e in events if e["event_type"] == "action_finished"
-                    and e["payload"]["result"]["tool"] == "replace_text"
+                    and e["payload"]["result"]["tool"] in MUTATION_TOOLS
                     and e["payload"]["result"]["error_code"] is None)
     mutation = next(e["payload"] for e in events if e["event_type"] == "action_started"
                     and e["payload"]["action_id"] == accepted["payload"]["action_id"])
@@ -81,7 +82,7 @@ def load(source: Source):
                             and cutoff < e["sequence"] < count_sequence])
     prefix = [e for e in events if e["sequence"] <= cutoff]
     mutations = [e for e in prefix if e["event_type"] == "action_started"
-                 and e["payload"]["tool"] == "replace_text"]
+                 and e["payload"]["tool"] in MUTATION_TOOLS]
     require(len(mutations) == 1, "exactly one historical mutation required")
     require(not any(e["event_type"] == "action_started" and e["sequence"] > accepted["sequence"]
                     for e in prefix), "checkpoint is not immediately after edit")

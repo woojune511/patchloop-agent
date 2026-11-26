@@ -6,7 +6,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 
 from diagnostics import fresh_state_rollout as rollout
 from patchloop.agent.model import (
@@ -146,7 +146,7 @@ def test_active_clock_excludes_other_branches_and_preserves_deadline():
 
 def test_full_gateway_read_mutation_check_finish(branch):
     start(branch, "r", read_calls())
-    start(branch, "m", [mutation_call(branch.gateway)])
+    start(branch, "m", [file_edit_call(branch.gateway)])
     start(
         branch,
         "c",
@@ -182,7 +182,7 @@ def test_full_gateway_read_mutation_check_finish(branch):
 
 def test_native_seed_prefix_unchanged_and_new_reasoning_once(branch):
     start(branch, "r", read_calls())
-    adapter = Adapter([mutation_call(branch.gateway)])
+    adapter = Adapter([file_edit_call(branch.gateway)])
     package = SimpleNamespace(public=branch.gateway.public_task)
     prepared = branch.prepare_request(package, adapter)
     before = copy.deepcopy(prepared[1]["input"])
@@ -203,7 +203,7 @@ def test_native_seed_prefix_unchanged_and_new_reasoning_once(branch):
 def test_transport_failure_never_retries_or_executes_tools(branch, failure):
     start(branch, "r", read_calls())
     calls = branch.new_tools
-    adapter = Adapter([mutation_call(branch.gateway)], failure=failure)
+    adapter = Adapter([file_edit_call(branch.gateway)], failure=failure)
     prepared = branch.prepare_request(SimpleNamespace(public=branch.gateway.public_task), adapter)
     with pytest.raises(rollout.AbortExperiment) as error:
         rollout.dispatch(branch, adapter, ledger(), prepared)
@@ -244,7 +244,7 @@ def test_count_request_mutation_rejected_before_dispatch(branch):
 def test_usage_mismatch_cannot_execute_mutation(branch):
     start(branch, "r", read_calls())
     before = branch.gateway.current_diff_hash
-    adapter = Adapter([mutation_call(branch.gateway)], mismatch=True)
+    adapter = Adapter([file_edit_call(branch.gateway)], mismatch=True)
     prepared = branch.prepare_request(SimpleNamespace(public=branch.gateway.public_task), adapter)
     with pytest.raises(rollout.AbortExperiment):
         rollout.dispatch(branch, adapter, ledger(), prepared)
@@ -264,7 +264,7 @@ def test_usage_mismatch_cannot_execute_mutation(branch):
 )
 def test_crash_points_preserve_prior_usage_without_reexecuting(branch, boundary):
     start(branch, "r", read_calls())
-    adapter = Adapter([mutation_call(branch.gateway)])
+    adapter = Adapter([file_edit_call(branch.gateway)])
     prepared = branch.prepare_request(SimpleNamespace(public=branch.gateway.public_task), adapter)
 
     def crash(point):
@@ -300,8 +300,8 @@ def test_horizon_blocks_before_counting(branch):
 
 def test_rejected_mutation_gets_exact_failure_then_next_current_context(branch):
     start(branch, "r", read_calls())
-    call = mutation_call(branch.gateway)
-    call.arguments["old_text"] = "not an observed anchor"
+    call = file_edit_call(branch.gateway)
+    call.arguments["edits"][0]["old_text"] = "not an observed anchor"
     start(branch, "m", [call])
     assert branch.latest[0].status == "failed"
     assert branch.gateway.accepted_mutations == 0
@@ -328,7 +328,7 @@ def test_imported_artifacts_preserve_bytes_and_source_but_rebind_paths(tmp_path)
 
 def test_missing_or_corrupt_cipher_fails_before_followup_provider(branch):
     start(branch, "r", read_calls())
-    adapter = Adapter([mutation_call(branch.gateway)])
+    adapter = Adapter([file_edit_call(branch.gateway)])
     package = SimpleNamespace(public=branch.gateway.public_task)
     rollout.dispatch(branch, adapter, ledger(), branch.prepare_request(package, adapter))
     record = next(
@@ -417,7 +417,7 @@ def test_whole_driver_stops_all_branches_on_uncertainty(
             branch = branches[index]
             state = reconstruct_state(request["input"])
             if not state["current_diff"]["patch"]:
-                self.calls = [mutation_call(branch.gateway, action_id=f"m-{len(sequence)}")]
+                self.calls = [file_edit_call(branch.gateway, action_id=f"m-{len(sequence)}")]
             elif state["remaining_visible_check_ids"]:
                 self.calls = [
                     RequestedTool(

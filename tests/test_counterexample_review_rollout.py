@@ -11,7 +11,7 @@ import pytest
 from test_current_source_rollout import FullAdapter
 from test_dev_probes import FakeProbe, probe_call
 from test_dev_repair_recheck import CheckSandbox
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls, revise_file_edit
 from test_fresh_state_rollout import start
 
 from diagnostics import counterexample_review_rollout as rollout
@@ -110,8 +110,8 @@ def test_initial_only_suffix_and_b_can_mutate_without_probe(branch):
     expected = copy.deepcopy(a)
     expected["input"][0]["content"] += rollout.design.PROMPT_SUFFIX
     assert b == expected and b["tool_choice"] == "required"
-    assert "replace_text" in {t["name"] for t in b["tools"]}
-    dispatch(branch, [mutation_call(branch.gateway)])
+    assert "edit_files" in {t["name"] for t in b["tools"]}
+    dispatch(branch, [file_edit_call(branch.gateway)])
     assert branch.gateway.accepted_mutations == 1
     assert branch.gateway.probe_sandbox.calls == 0
     assert not branch._new_events("protocol_correction")
@@ -125,7 +125,7 @@ def test_native_feedback_mutation_check_finish_optional_probe(branch, with_probe
         after = prepare(branch)[1]
         assert after["input"][:len(initial["input"])] == initial["input"]
         assert "PUBLIC_PROBE_OUTPUT" in canonical_json(after)
-    dispatch(branch, [mutation_call(branch.gateway)])
+    dispatch(branch, [file_edit_call(branch.gateway)])
     dispatch(branch, [action("run_check", "check", check_id="existing-unit-tests")])
     final_request = dispatch(branch, [action("finish_task", "finish")])
     assert branch.terminal["terminal"] == "PUBLIC_CHECKS_SUBMITTED"
@@ -151,13 +151,14 @@ def test_native_feedback_mutation_check_finish_optional_probe(branch, with_probe
 
 def test_automatic_recheck_is_preserved_counted_and_not_a_native_call(branch):
     branch.gateway.sandbox = CheckSandbox()
-    first = mutation_call(branch.gateway)
+    first = file_edit_call(branch.gateway)
     dispatch(branch, [first])
     dispatch(branch, [action("run_check", "failed-check", check_id="existing-unit-tests")])
-    repair = first.model_copy(update={"action_id": "repair", "arguments": {
-        **first.arguments, "old_text": first.arguments["new_text"],
-        "new_text": first.arguments["new_text"] + "\n# public repair\n",
-    }})
+    repair = revise_file_edit(
+        first.model_copy(update={"action_id": "repair"}),
+        old_text=first.arguments["edits"][0]["new_text"],
+        new_text=first.arguments["edits"][0]["new_text"] + "\n# public repair\n",
+    )
     dispatch(branch, [repair])
     assert len(branch.gateway.sandbox.calls) == 1
     before = branch.new_provider_calls
@@ -236,7 +237,7 @@ def test_pending_mutation_before_horizon_never_reapplied(branch, fault):
             raise RuntimeError("mutation crash")
 
     with pytest.raises(RuntimeError, match="mutation crash"):
-        dispatch(branch, [mutation_call(branch.gateway)], checkpoint=crash)
+        dispatch(branch, [file_edit_call(branch.gateway)], checkpoint=crash)
     branch.gateway.limits = branch.gateway.limits.model_copy(update={"max_model_calls": 2})
     assert prepare(branch) is None
     assert branch.gateway.accepted_mutations == 1

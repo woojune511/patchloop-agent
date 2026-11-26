@@ -167,7 +167,7 @@ def test_complete_path_releases_repair_but_unknown_observation_cannot(status):
     state = path_state(gateway, status=status)
     policy = runner._tool_policy(gateway, counters(model=30, tools=70), DevLimits(), snapshot=state)
     if status == "diagnosed":
-        assert policy.workflow_gate == "needs_mutation" and "replace_text" in policy.allowed_tools
+        assert policy.workflow_gate == "needs_mutation" and "edit_files" in policy.allowed_tools
     else:
         assert policy.workflow_gate == "verification_incomplete"
         assert policy.allowed_tools == {"stop_task"}

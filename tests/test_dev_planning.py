@@ -198,14 +198,14 @@ def test_plan_crash_resume_no_duplicate_action_or_model(tmp_path, monkeypatch, b
         nonlocal crashed
         # Crash on the mutation turn, including after its action but before batch completion.
         mutation = any(e["event_type"] == "turn_decision_recorded" and any(
-            c["name"] == "replace_text" for c in e["payload"].get("tool_calls", [])
+            c["name"] == "edit_files" for c in e["payload"].get("tool_calls", [])
         ) for e in self.events())
         if event == "tool_batch_finished" and mutation and boundary == event and not crashed:
             crashed = True
             raise Crash()
         result = original(self, event, payload)
         mutation = mutation or (event == "turn_decision_recorded" and any(
-            c["name"] == "replace_text" for c in (payload or {}).get("tool_calls", [])))
+            c["name"] == "edit_files" for c in (payload or {}).get("tool_calls", [])))
         if mutation and event == boundary and not crashed:
             crashed = True
             raise Crash()
@@ -226,7 +226,7 @@ def test_plan_crash_resume_no_duplicate_action_or_model(tmp_path, monkeypatch, b
     events = journal.events()
     updates = [e for e in events if e["event_type"] == plans.EVENT]
     assert len(updates) == len({e["payload"]["turn_id"] for e in updates}) == 4
-    assert sum(e["event_type"] == "action_started" and e["payload"]["tool"] == "replace_text"
+    assert sum(e["event_type"] == "action_started" and e["payload"]["tool"] == "edit_files"
                for e in events) == 1
     before = journal.path.read_bytes()
     assert runner.run_dev(req.model_copy(update={"resume_run_id": run_id}))["runs"][0] == result

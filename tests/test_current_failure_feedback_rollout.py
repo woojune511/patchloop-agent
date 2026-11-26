@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from test_counterexample_review_rollout import Adapter, Checks, action
 from test_dev_probes import FakeProbe, probe_call
-from test_dev_tools import mutation_call
+from test_dev_tools import file_edit_call, revise_file_edit
 from test_failure_given_repair_rollout import CaseProbe, dispatch, mock_plan, prepare, reopen
 from test_failure_given_repair_rollout import factory as feedback_factory  # noqa: F401
 
@@ -93,7 +93,7 @@ def test_two_reports_bound_once_and_only_latest_field_changes_without_fake_credi
 @pytest.mark.parametrize("label", ["A1", "B1"])
 def test_repair_probe_check_finish_and_terminal_reopen_keep_history(factory, label):
     branch = factory(label)
-    first = dispatch(branch, [mutation_call(branch.gateway)])
+    first = dispatch(branch, [file_edit_call(branch.gateway)])
     state, after = current(branch)
     assert after["input"][:len(first["input"])] == first["input"]
     if label.startswith("B"):
@@ -122,10 +122,12 @@ def test_repair_probe_check_finish_and_terminal_reopen_keep_history(factory, lab
 def test_rollback_keeps_current_failure_but_does_not_force_another_mutation(factory):
     branch = factory(checked=True)
     baseline = branch.gateway.current_diff_hash
-    edit = mutation_call(branch.gateway, action_id="too-big")
-    rejected = edit.model_copy(update={"arguments": {
-        **edit.arguments, "old_text": edit.arguments["new_text"],
-        "new_text": "# oversized\n" * 100}})
+    edit = file_edit_call(branch.gateway, action_id="too-big")
+    rejected = revise_file_edit(
+        edit,
+        old_text=edit.arguments["edits"][0]["new_text"],
+        new_text="# oversized\n" * 100,
+    )
     dispatch(branch, [rejected])
     state, _ = current(as_branch(reopen(branch)))
     assert branch.gateway.current_diff_hash == baseline
@@ -145,7 +147,7 @@ def test_rollback_keeps_current_failure_but_does_not_force_another_mutation(fact
 ])
 def test_recovery_keeps_feedback_and_never_duplicates_provider_or_mutation(factory, fault, code):
     branch = factory()
-    adapter = Adapter([mutation_call(branch.gateway)])
+    adapter = Adapter([file_edit_call(branch.gateway)])
 
     def crash(point):
         if point == fault:
@@ -179,7 +181,7 @@ def test_corrupt_feedback_blocks_pending_action_but_unknown_dispatch_has_priorit
             raise RuntimeError("crash")
 
     with pytest.raises(RuntimeError):
-        dispatch(branch, [mutation_call(branch.gateway)], checkpoint=crash)
+        dispatch(branch, [file_edit_call(branch.gateway)], checkpoint=crash)
     ref = Artifact.model_validate(branch._new_events("current_candidate_feedback_bound")[0][
         "report_artifact"])
     # Each parametrized case owns a separate temporary store; corrupting one must
@@ -287,10 +289,12 @@ def test_one_shot_four_arm_mock_and_operator_audit_are_separate(factory, tmp_pat
     monkeypatch.setattr(rollout.feedback, "load_exact_openai_api_key", forbidden)
     monkeypatch.setattr(rollout.native.loop, "_live_source_preflight", forbidden)
     monkeypatch.setattr(rollout.native.loop, "_live_sandbox_preflight", forbidden)
-    repair = mutation_call(branches["B1"].gateway, action_id="repair")
-    repair = repair.model_copy(update={"arguments": {
-        **repair.arguments, "old_text": repair.arguments["new_text"],
-        "new_text": repair.arguments["new_text"] + "  # revised"}})
+    repair = file_edit_call(branches["B1"].gateway, action_id="repair")
+    repair = revise_file_edit(
+        repair,
+        old_text=repair.arguments["edits"][0]["new_text"],
+        new_text=repair.arguments["edits"][0]["new_text"] + "  # revised",
+    )
     calls = iter([
         action("finish_task", "finish"), repair,
         action("finish_task", "finish"), action("finish_task", "finish"),

@@ -148,5 +148,5 @@ def test_finalization_and_correction_preserve_only_offered_repair_source(
     journal, _ = records(request)
     actions = [event["payload"]["result"]["tool"] for event in journal.events()
                if event["event_type"] == "action_finished"]
-    assert actions.count("read_file") == actions.count("replace_text") == 1
-    assert actions[-3:] == ["replace_text", "run_check", "finish_task"]
+    assert actions.count("read_file") == actions.count("edit_files") == 1
+    assert actions[-3:] == ["edit_files", "run_check", "finish_task"]

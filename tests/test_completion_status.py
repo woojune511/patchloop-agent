@@ -26,7 +26,7 @@ from patchloop.util import canonical_json, sha256_json, sha256_text
     ("ready_to_submit", ("finish_task", "run_probe"), False),
     ("ready_to_submit", ("finish_task",), False),
     ("needs_source_evidence", ("read_file", "run_check"), True),
-    ("needs_mutation", ("replace_text", "run_check"), True),
+    ("needs_mutation", ("edit_files", "run_check"), True),
     ("blocked", ("stop_task",), False),
 ])
 def test_only_completion_advice_changes(stage, allowed, failed):

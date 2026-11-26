@@ -23,6 +23,7 @@ from diagnostics.declaration_checkpoint import Source, disjoint
 from patchloop.artifacts import ArtifactStore
 from patchloop.dev import runner
 from patchloop.dev.cost import DevCostLedger, usd_to_nanos
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.repository import WorkspaceManager
 from patchloop.runtime import git_commit, repository_root
@@ -153,7 +154,8 @@ def feedback_audit(branch, request, packet, *, first_response=True):
     tools = {tool["name"] for tool in request["tools"]}
     require("finish_task" not in tools and state["workflow_gate"] != "ready_to_submit",
             "known required public failure still permits successful finish")
-    require({"replace_text", "stop_task"} <= tools, "revision or stop is unavailable")
+    require("stop_task" in tools and MUTATION_TOOLS.intersection(tools),
+            "revision or stop is unavailable")
     callers = _caller_scope_audit(request, branch.request.caller_source_roots)
     source_audit = (_initial_source_audit(state) if first_response else {
         "status": "NOT_CHECKED", "reason": "initial projection checked separately"})

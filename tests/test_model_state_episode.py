@@ -8,7 +8,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_fresh_state_rollout import Adapter
 from test_model_state_sampler import factorial as _factorial
 from test_model_state_sampler import snapshot
@@ -120,7 +120,7 @@ def test_fresh_requests_then_parallel_results_reasoning_mutation_check_finish(ep
     for e in episodes:
         assert first[e.arm].requests[0] == seeds[e.arm]
         assert e.new_tools == 2
-    second = run_step(episodes, ledger, lambda e: [mutation_call(e.gateway)], tag="mutation")
+    second = run_step(episodes, ledger, lambda e: [file_edit_call(e.gateway)], tag="mutation")
     for e in episodes:
         request = second[e.arm].requests[0]
         assert request["input"][:3] == seeds[e.arm]["input"]
@@ -234,7 +234,7 @@ class FailOnce:
 def test_public_failure_and_rejected_edit_are_feedback_not_forced_next_actions(episodes):
     ledger = shared.SharedCostLedger(Decimal("5"))
     run_step(episodes, ledger, lambda _: read_calls(), tag="read")
-    run_step(episodes, ledger, lambda e: [mutation_call(e.gateway)], tag="mutation")
+    run_step(episodes, ledger, lambda e: [file_edit_call(e.gateway)], tag="mutation")
     for e in episodes:
         e.gateway.sandbox = FailOnce(e.gateway.sandbox)
     run_step(episodes, ledger, lambda _: [call("run_check", "first-check",
@@ -245,7 +245,7 @@ def test_public_failure_and_rejected_edit_are_feedback_not_forced_next_actions(e
         assert "PUBLIC_CHECK_FAILURE_SENTINEL" in canonical_json(reads[e.arm].requests[0])
         assert e.gateway.accepted_mutations == 1
     # Reusing the replaced old anchor is rejected and rolls back; feedback remains visible.
-    run_step(episodes, ledger, lambda e: [mutation_call(e.gateway, action_id="rejected")],
+    run_step(episodes, ledger, lambda e: [file_edit_call(e.gateway, action_id="rejected")],
              tag="bad")
     reads = run_step(episodes, ledger, lambda _: [c.model_copy(update={
         "action_id": "after-reject-" + c.action_id}) for c in read_calls()], tag="after-bad")

@@ -172,7 +172,7 @@ def test_actual_native_repair_read_restart_and_recheck(tmp_path, result_after_re
         "preceding_function_call_output"
     )
     assert before_policy == _tool_policy(gateway, _RunCounters(), gateway.limits)
-    assert {"replace_text", "run_check", "read_file"} <= before_policy.allowed_tools
+    assert {"edit_files", "run_check", "read_file"} <= before_policy.allowed_tools
     original_journal = gateway.journal.path.read_bytes()
     restored = _restart(gateway)
     replay = restored.execute(_mutation("repair", "editable = 1", "editable = 2"))

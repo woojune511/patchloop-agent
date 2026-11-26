@@ -157,23 +157,22 @@ def test_mock_thin_inspection_uses_its_own_schema_when_first_tool_has_no_annotat
     assert all("turn_decision" not in call.model_fields_set for call in calls)
 
 
-def test_mock_actual_mutation_uses_six_fields_and_legacy_schema_keeps_its_old_fields():
+def test_mock_actual_mutation_uses_the_offered_file_edit_contract():
     adapter = MockDevAdapter("csv-quoted-newline")
     context = json.dumps({"source_spans": [{"path": adapter.mutation.path}]})
-    fresh, = adapter.next_turn(context, [schema("replace_text", REPLACEMENT)]).tool_calls
-    assert set(fresh.arguments) == set(REPLACEMENT)
+    fields = ["edits", "undo_action_id", "hypothesis", "expected_behavior"]
+    fresh, = adapter.next_turn(context, [schema("edit_files", fields)]).tool_calls
+    assert fresh.name == "edit_files"
+    assert set(fresh.arguments) == set(fields)
+    assert set(fresh.arguments["edits"][0]) == {"path", "old_text", "new_text", "occurrence"}
+    assert fresh.arguments["undo_action_id"] is None
     assert not ANNOTATIONS & fresh.model_fields_set
-    legacy, = adapter.next_turn(context, [schema(
-        "replace_text", [*REPLACEMENT, "causal_revision", "turn_decision"],
-    )]).tool_calls
-    assert legacy.arguments["causal_revision"] is None
-    assert legacy.turn_decision.mode == "mutate"
 
 
 def test_core_actions_are_single_actions_and_prompts_explain_annotation_exceptions():
-    assert set(CORE_TOOLS) == ANNOTATION_OPTIONAL_TOOLS
+    assert {*CORE_TOOLS, "edit_files"} == ANNOTATION_OPTIONAL_TOOLS
     assert set(CORE_TOOLS) <= DEV_SINGLE_ACTION_TOOLS
     for prompt in (DEV_SYSTEM_PROMPT, thin_policy.SYSTEM_PROMPT):
-        assert "replace_text, stop_task and observe_original omit decision/plan/memory" in prompt
+        assert "edit_files, stop_task and observe_original omit decision/plan/memory" in prompt
     assert "causal_revision" not in DEV_SYSTEM_PROMPT
     assert len(DEV_SYSTEM_PROMPT) <= 8000

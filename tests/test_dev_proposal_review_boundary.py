@@ -111,7 +111,7 @@ def test_admission_is_not_semantic_review_and_feedback_repairs_need_no_reread(
             # Do not infer generic coverage from one traceback. Markers above are
             # fixture-specific execution evidence, not a new production inference.
             assert failure["execution_boundary"]["later_source_lines_observed"] is None
-            assert {"read_file", "search_files", "replace_text"}.issubset(
+            assert {"read_file", "search_files", "edit_files"}.issubset(
                 state["available_tool_names"]
             )
             assert "finish_task" not in state["available_tool_names"]

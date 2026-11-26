@@ -13,7 +13,8 @@ from diagnostics.declaration_checkpoint import Source, SourceStore, disjoint
 from diagnostics.segmented_input_audit import verify_turn
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact, PublicTask
-from patchloop.dev import runner
+from patchloop.dev import file_transaction, runner
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.repository import WorkspaceManager
 from patchloop.runtime import repository_root, runtime_content_hash
@@ -73,7 +74,8 @@ def load(source: Source):
     require(len(forks) == 1, "one source fork required")
     actions = [e for e in events if e["sequence"] > forks[0]["sequence"]
                and e["event_type"] == "action_started"]
-    require([e["payload"]["tool"] for e in actions[:2]] == ["replace_text", "run_check"],
+    require(len(actions) >= 2 and actions[0]["payload"]["tool"] in MUTATION_TOOLS
+            and actions[1]["payload"]["tool"] == "run_check",
             "first repair and check required")
     mutation, check = [e["payload"] for e in actions[:2]]
     accepted = next(e["payload"]["result"] for e in events
@@ -94,7 +96,7 @@ def load(source: Source):
                  and e["sequence"] > finished["sequence"])
     prefix = [e for e in events if e["sequence"] < start["sequence"]]
     require(len([e for e in prefix if e["event_type"] == "action_started"
-                 and e["payload"]["tool"] == "replace_text"]) == 1,
+                 and e["payload"]["tool"] in MUTATION_TOOLS]) == 1,
             "exactly one historical mutation required")
     prefix_view = SimpleNamespace(events=lambda: prefix)
     require(DevJournal.unresolved_provider_call(prefix_view) is None
@@ -143,7 +145,22 @@ def load(source: Source):
 
 
 
-def restore_candidate(workspace, mutation):
+def restore_candidate(workspace, mutation, *, store=None):
+    if mutation.get("tool") == "edit_files":
+        require(store is not None, "transaction artifacts required")
+        changes = file_transaction.load_changes(store, mutation["file_transaction"])
+        for change in changes:
+            _, path = file_transaction.checked_target(workspace, change.path)
+            before = path.read_bytes() if path.exists() else None
+            require(before == change.before, "candidate preimage changed")
+        file_transaction.validate_recovery(
+            workspace, changes, baseline_diff_hash=mutation["baseline_diff_hash"],
+            candidate_diff_hash=mutation["mutation_expected_worktree_diff_hash"],
+        )
+        file_transaction.apply_changes(workspace, changes)
+        require(WorkspaceManager.diff_summary(workspace).patch_hash
+                == mutation["mutation_expected_worktree_diff_hash"], "candidate diff changed")
+        return
     target = (workspace / mutation["mutation_target_path"]).resolve()
     require(target.is_relative_to(workspace.resolve()), "mutation target outside workspace")
     before = target.read_bytes()

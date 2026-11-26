@@ -67,7 +67,7 @@ def test_diagnostic_probe_leaves_minimum_edit_path_available(probe_status):
     limits = DevLimits()
     counters = _counters(limits, 9)
     before = runner._tool_policy(gateway, counters, limits)
-    assert {"replace_text", "run_probe", "finish_task"} <= before.allowed_tools
+    assert {"edit_files", "run_probe", "finish_task"} <= before.allowed_tools
     probe = _probe_result(probe_status)
     counters.model_calls += 1
     counters.tool_actions += 1
@@ -75,7 +75,7 @@ def test_diagnostic_probe_leaves_minimum_edit_path_available(probe_status):
     after = runner._tool_policy(gateway, counters, limits)
     assert after.workflow_gate == "ready_to_submit"
     assert after.minimum_completion_calls == after.completion_budget_calls == 1
-    assert {"replace_text", "finish_task"} <= after.allowed_tools
+    assert {"edit_files", "finish_task"} <= after.allowed_tools
     assert "run_check" not in after.allowed_tools
     assert not counters.failed_check_pending
     assert not counters.check_recovery_used_ids
@@ -113,7 +113,7 @@ def test_optional_edit_uses_minimum_and_preserves_capacity_evidence_boundaries(
     policy = runner._tool_policy(
         gateway, _counters(limits, model_remaining, tool_remaining), limits,
     )
-    assert ("replace_text" in policy.allowed_tools) is allowed
+    assert ("edit_files" in policy.allowed_tools) is allowed
     assert policy.mutation_completion_possible is allowed
     assert policy.optional_mutation_completion_calls == 4
     if not allowed:
@@ -157,7 +157,7 @@ def test_anchor_attempt_feedback_does_not_require_one_targeted_read(failure_clas
     assert "one " not in card["next_question"]
     gateway.last_failed_mutation = failure.output
     policy = runner._tool_policy(gateway, runner._RunCounters(), DevLimits())
-    assert {"replace_text", "read_file", "search_files", "finish_task"} <= policy.allowed_tools
+    assert {"edit_files", "read_file", "search_files", "finish_task"} <= policy.allowed_tools
 
 
 def _replacement(action_id, old_text, new_text):

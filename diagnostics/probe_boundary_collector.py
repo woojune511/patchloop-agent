@@ -24,6 +24,7 @@ from patchloop.dev import native_compaction, runner, segments
 from patchloop.dev.contracts import DevRunRequest
 from patchloop.dev.conversation import history_metadata
 from patchloop.dev.cost import DevCostLedger, pricing_for_model, usd_to_nanos
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.repository import WorkspaceManager
 from patchloop.runtime import repository_root, runtime_content_hash
@@ -141,11 +142,11 @@ def restore(plan, output):
                                deadline=ExecutionDeadline.from_remaining(120))
     accepted = {e["payload"]["action_id"] for e in source.events
                 if e["event_type"] == "action_finished"
-                and e["payload"]["result"]["tool"] == "replace_text"
+                and e["payload"]["result"]["tool"] in MUTATION_TOOLS
                 and e["payload"]["result"]["error_code"] is None}
     for event in source.events:
         if event["event_type"] == "action_started" and event["payload"]["action_id"] in accepted:
-            restore_candidate(workspace, event["payload"])
+            restore_candidate(workspace, event["payload"], store=source.reader)
     runner._validate_resumed_workspace(workspace, journal)
     selected = fund(source.bundle["request"], plan["new_cap_nanos"])
     require(sha256_json(selected) == plan["first_request_hash"], "funded input changed")

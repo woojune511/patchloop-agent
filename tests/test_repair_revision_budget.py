@@ -155,7 +155,7 @@ def test_available_pair_can_use_minimum_path_once_but_spent_comparison_does_not_
         status="observed", test_available=False)
     spent, _, _ = select(gateway, state)
     assert "run_tests" not in spent.allowed_tools
-    assert "replace_text" in spent.allowed_tools
+    assert "edit_files" in spent.allowed_tools
     assert spent.minimum_completion_calls == 3
 
 

@@ -287,7 +287,7 @@ def test_failed_check_read_repair_and_recheck_keep_existing_recovery_rules(tmp_p
     assert counts == inputs
     failures = [view for view in views if view["current_public_failure"]]
     assert len(failures) == 2
-    assert all("replace_text" in view["available_tool_names"] for view in failures)
+    assert all("edit_files" in view["available_tool_names"] for view in failures)
     assert all("finish_task" not in view["available_tool_names"] for view in failures)
     assert views[-1]["visible_check_status"][0]["status"] == "PASS"
 

@@ -170,9 +170,9 @@ def test_thin_interrupted_execution_resumes_without_repeated_work(tmp_path, monk
 
     def predicate(payload):
         if boundary == "provider_call_finished":
-            return any(c["name"] == "replace_text" for c in payload["tool_calls"])
+            return any(c["name"] == "edit_files" for c in payload["tool_calls"])
         if boundary == "action_finished":
-            return payload["result"]["tool"] == "replace_text"
+            return payload["result"]["tool"] == "edit_files"
         return payload["reason"] != "initial"
 
     _crash_journal_once(monkeypatch, event_type=boundary, predicate=predicate,
@@ -244,7 +244,7 @@ def test_thin_discloses_staged_tools_without_restoring_advice(
     prompt = " ".join(thin_policy.system_prompt("thin").split())
     for fact in (
         "current evidence and remaining budgets",
-        "replace_text is temporarily absent",
+        "edit_files is temporarily absent",
         "read_file/search_files can supply that evidence",
         "finish_task requires a nonempty scoped patch with all required checks "
         "passing on that diff",
@@ -257,14 +257,14 @@ def test_thin_discloses_staged_tools_without_restoring_advice(
     assert initial["completion_guidance"]["stage"] == "needs_source_evidence"
     assert initial["mutation_readiness"]["state"] == "needs_anchor_evidence"
     assert {"read_file", "search_files"} <= set(initial["available_tool_names"])
-    assert {"replace_text", "finish_task"}.isdisjoint(initial["available_tool_names"])
+    assert {"edit_files", "finish_task"}.isdisjoint(initial["available_tool_names"])
 
     # A successful empty search supplies no editable source and cannot unlock an edit.
     negative = execute(call("thin", "search_files", "negative", {
         "query": "ABSENT_SOURCE_TOKEN_XYZ", "path_glob": "**/*.py",
     }))
     assert negative["completion_guidance"]["stage"] == "needs_source_evidence"
-    assert "replace_text" not in negative["available_tool_names"]
+    assert "edit_files" not in negative["available_tool_names"]
     source = (call("thin") if observation == "read_file" else call(
         "thin", "search_files", "source", {
             "query": "rows", "path_glob": "mini_data_utils/csvlite.py",
@@ -273,7 +273,7 @@ def test_thin_discloses_staged_tools_without_restoring_advice(
     observed = execute(source)
     assert observed["completion_guidance"]["stage"] == "needs_mutation"
     assert observed["mutation_readiness"]["state"] == "ready_to_attempt"
-    assert "replace_text" in observed["available_tool_names"]
+    assert "edit_files" in observed["available_tool_names"]
     assert "finish_task" not in observed["available_tool_names"]
     if observation == "search_files":
         # Edit eligibility does not establish coverage of this full replacement anchor.

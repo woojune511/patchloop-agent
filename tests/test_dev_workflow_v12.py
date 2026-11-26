@@ -166,7 +166,7 @@ def test_repair_credit_keeps_other_check_protection_continuous() -> None:
     assert before.completion_budget_calls == 9
     assert before.check_recovery_reserve_ids == ("A",)
     assert before.inspection_uses_repair_credit
-    assert {"read_file", "search_files", "replace_text"} <= before.allowed_tools
+    assert {"read_file", "search_files", "edit_files"} <= before.allowed_tools
     assert before.targeted_read_paths == ()
     counters.model_calls += 1
     counters.failed_check_repair_read_used = True
@@ -192,7 +192,7 @@ def test_coverage_plateau_and_mutation_failure_do_not_mask_inspection() -> None:
         failed_mutation_repair_turns=50,
     )
     policy = runner._tool_policy(gateway, counters, DevLimits())
-    assert {"read_file", "search_files", "replace_text"} <= policy.allowed_tools
+    assert {"read_file", "search_files", "edit_files"} <= policy.allowed_tools
     assert policy.commitment_action_state == "advisory"
     assert policy.targeted_read_paths == ()
     assert runner._commitment_signal(gateway, counters, policy)["hard_gate"] is False

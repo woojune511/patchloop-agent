@@ -329,7 +329,7 @@ def test_resume_never_reexecutes_a_durable_completion_replay(
             if boundary == "finish_result":
                 return result.get("tool") == "finish_task"
             if boundary == "mutation_result":
-                return result.get("tool") == "replace_text"
+                return result.get("tool") == "edit_files"
             return result.get("tool") == "run_probe" and result.get("action_id") != "original"
 
         _crash_journal_once(

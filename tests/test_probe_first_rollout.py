@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from test_current_source_rollout import FullAdapter
 from test_dev_probes import FakeProbe, probe_call
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_fresh_state_rollout import start
 
 from diagnostics import probe_first_rollout as rollout
@@ -18,7 +18,7 @@ from patchloop.agent.model import ModelTurnError
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev.contracts import PublicTurnDecision, RequestedTool
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
-from patchloop.errors import ContractError, ResumeContractMismatch
+from patchloop.errors import ContractError, RecoveryError
 from patchloop.util import canonical_json, sha256_json, utc_now
 
 
@@ -85,14 +85,14 @@ def test_probe_feedback_releases_once_preserves_native_history_and_spend(branch,
 
 
 def test_a_can_mutate_without_probe_b_invalid_choice_gets_probe_only_correction(branch):
-    dispatch(branch, [mutation_call(branch.gateway)])
+    dispatch(branch, [file_edit_call(branch.gateway)])
     assert branch.gateway.accepted_mutations == 0
     correction = branch._new_events("protocol_correction")[-1]
     assert correction["available_tool_names"] == ["run_probe"]
     b = prepare(branch)[1]
     assert b["tool_choice"] == rollout.view.FORCED_PROBE
     branch.label = "A1"
-    dispatch(branch, [mutation_call(branch.gateway)])
+    dispatch(branch, [file_edit_call(branch.gateway)])
     assert branch.gateway.accepted_mutations == 1
     assert branch.gateway.probe_sandbox.calls == 0
 
@@ -159,18 +159,18 @@ def test_recorded_mutation_reconciles_before_horizon_and_never_repeats(branch, f
             raise RuntimeError("mutation crash")
 
     with pytest.raises(RuntimeError, match="mutation crash"):
-        dispatch(branch, [mutation_call(branch.gateway)], checkpoint=crash)
+        dispatch(branch, [file_edit_call(branch.gateway)], checkpoint=crash)
     branch.gateway.limits = branch.gateway.limits.model_copy(update={"max_model_calls": 2})
     assert prepare(branch) is None
     assert branch.gateway.accepted_mutations == 1
     assert branch.terminal["terminal"] == "LIMIT_REACHED"
     assert len([e for e in branch._new_events("action_finished")
-                if e["result"]["tool"] == "replace_text"]) == 1
+                if e["result"]["tool"] == "edit_files"]) == 1
 
 
 def test_double_protocol_failure_ends_without_probe_and_terminal_recovery_is_read_only(branch):
     for n in range(2):
-        dispatch(branch, [mutation_call(branch.gateway, action_id=f"wrong-{n}")])
+        dispatch(branch, [file_edit_call(branch.gateway, action_id=f"wrong-{n}")])
     assert branch.terminal["terminal"] == "PROTOCOL_VIOLATION"
     before = branch.journal.path.read_bytes()
     branch.terminal = None
@@ -181,7 +181,7 @@ def test_double_protocol_failure_ends_without_probe_and_terminal_recovery_is_rea
 
 def test_probe_mutation_check_finish_does_not_credit_private_evaluation(branch):
     cost = ledger()
-    calls = [probe_call(), mutation_call(branch.gateway), RequestedTool(
+    calls = [probe_call(), file_edit_call(branch.gateway), RequestedTool(
         name="run_check", action_id="check-new", arguments={"check_id": "existing-unit-tests"},
         turn_decision=PublicTurnDecision(mode="verify", basis="Check public repair")),
         RequestedTool(name="finish_task", action_id="finish-new", arguments={
@@ -363,23 +363,24 @@ def test_atomic_replacement_crash_reconciles_exact_candidate_or_rejects_other_dr
     branch, monkeypatch, drift,
 ):
     branch.label = "A1"
-    manager = rollout.source.WorkspaceManager
-    original = manager.atomic_replace_source
+    from patchloop.dev import file_transaction
+
+    original = file_transaction._write_one
     replacements = []
 
-    def crash(workspace, path, content):
-        original(workspace, path, content)
-        replacements.append(path)
+    def crash(workspace, change, content):
+        original(workspace, change, content)
+        replacements.append(change.path)
         raise KeyboardInterrupt()
 
-    monkeypatch.setattr(manager, "atomic_replace_source", crash)
+    monkeypatch.setattr(file_transaction, "_write_one", crash)
     with pytest.raises(KeyboardInterrupt):
-        dispatch(branch, [mutation_call(branch.gateway)])
-    monkeypatch.setattr(manager, "atomic_replace_source", original)
+        dispatch(branch, [file_edit_call(branch.gateway)])
+    monkeypatch.setattr(file_transaction, "_write_one", original)
     if drift:
         path = branch.gateway.workspace / "README.md"
         path.write_text(path.read_text() + "\nUnrelated drift\n")
-        with pytest.raises(ResumeContractMismatch):
+        with pytest.raises(RecoveryError, match="workspace changed before file transaction"):
             prepare(branch)
     else:
         prepare(branch)

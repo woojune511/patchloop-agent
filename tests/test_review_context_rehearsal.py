@@ -153,7 +153,7 @@ def test_report_does_not_replace_current_diff_check(correct_source, tmp_path):
     )
     read["arguments"]["turn_decision"]["evidence_goal"] = "Read the exact current edit anchor."
     change = call(
-        "replace_text",
+        "edit_files",
         {
             "path": "mini_data_utils/csvlite.py",
             "old_text": "import csv",

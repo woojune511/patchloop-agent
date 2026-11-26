@@ -16,6 +16,7 @@ from patchloop.contracts import Artifact
 from patchloop.dev import evidence_focus, history_evidence, runner, tools, working_plan
 from patchloop.dev.contracts import FinishIntent
 from patchloop.dev.conversation import reconstruct_state
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError, RecoveryError
 from patchloop.util import canonical_json, sha256_json
@@ -270,7 +271,7 @@ class VerificationRun:
         if self.phase != "final":
             names.discard("finish_task")
         if self.phase == "verify":
-            names.discard("replace_text")
+            names.difference_update(MUTATION_TOOLS)
             names.add(REPORT_TOOL)
         remaining = self.remaining()
         return replace(policy, allowed_tools=frozenset(names), max_parallel_reads=min(
@@ -376,7 +377,7 @@ class VerificationGateway(_BASE_GATEWAY):
 
     def execute(self, call):
         phase = self.run_extension.phase
-        if phase == "verify" and call.name in {"replace_text", "finish_task"}:
+        if phase == "verify" and call.name in MUTATION_TOOLS | {"finish_task"}:
             raise ContractError("verification is read-only and cannot submit")
         if phase != "final" and call.name == "finish_task":
             raise ContractError("submission follows the mandatory verification phase")

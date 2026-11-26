@@ -55,7 +55,7 @@ def source(tmp_path_factory):
                 "inspect",
             ),
             call(
-                "replace_text",
+                "edit_files",
                 {
                     "path": "mini_data_utils/csvlite.py",
                     "old_text": "one audited defect",
@@ -210,17 +210,17 @@ def edit_steps(*, two=False, third=False):
         for k in ("path", "old_text", "new_text", "hypothesis", "expected_behavior")
     }
     args.update(occurrence=1, causal_revision=None)
-    first = call("replace_text", args, "mutate")
+    first = call("edit_files", args, "mutate")
     steps = [[first]]
     if two:
         second = call(
-            "replace_text", {**args, "old_text": 'newline=""', "new_text": "newline=''"}, "mutate"
+            "edit_files", {**args, "old_text": 'newline=""', "new_text": "newline=''"}, "mutate"
         )
         second["action_id"] = "second_edit"
         steps.append([second])
     if third:
         third_call = call(
-            "replace_text", {**args, "old_text": "newline=''", "new_text": 'newline=""'}, "mutate"
+            "edit_files", {**args, "old_text": "newline=''", "new_text": 'newline=""'}, "mutate"
         )
         third_call["action_id"] = "third_edit"
         steps.append([third_call])
@@ -464,7 +464,7 @@ def test_u_semantic_grade_accepts_conditional_linkage_without_keyword_rules(sour
         explanation = next(
             e
             for e in events
-            if e["event_type"] == "action_started" and e["payload"]["tool"] == "replace_text"
+            if e["event_type"] == "action_started" and e["payload"]["tool"] == "edit_files"
         )
         return {
             "review_hash": ref.content_hash,
@@ -523,7 +523,7 @@ def test_failing_check_triggers_budgeted_automatic_recheck_after_repair(source, 
     branch, group = prepared(source, tmp_path)
     mutation = MOCK_MUTATIONS["csv-quoted-newline"]
     bad = call(
-        "replace_text",
+        "edit_files",
         {
             "path": mutation.path,
             "old_text": "csv.reader",
@@ -537,7 +537,8 @@ def test_failing_check_triggers_budgeted_automatic_recheck_after_repair(source, 
     )
     good = edit_steps()[0][0]
     good["action_id"] = "repair_after_failure"
-    good["arguments"]["old_text"] = mutation.old_text.replace("csv.reader", "csv.readerx")
+    edited = good["arguments"]["edits"][0]
+    edited["old_text"] = mutation.old_text.replace("csv.reader", "csv.readerx")
     client = ScriptedClient(
         [
             [bad],

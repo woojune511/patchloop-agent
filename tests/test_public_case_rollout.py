@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from test_counterexample_review_rollout import Adapter, Checks, action
 from test_dev_probes import FakeProbe, probe_call
-from test_dev_tools import mutation_call
+from test_dev_tools import file_edit_call, revise_file_edit
 from test_failure_given_repair_rollout import CaseProbe, dispatch, mock_plan, prepare, reopen
 from test_failure_given_repair_rollout import factory as feedback_factory  # noqa: F401
 
@@ -248,21 +248,17 @@ def test_edit_historical_rollback_currency_and_replay_are_deterministic(factory)
     branch = factory()
     dispatch(branch, [same_case("before")])
     old_diff = branch.gateway.current_diff_hash
-    dispatch(branch, [mutation_call(branch.gateway)])
+    dispatch(branch, [file_edit_call(branch.gateway)])
     state, _ = current(as_branch(reopen(branch)))
     assert state[lifecycle.STATUS]["state"] == "no_current_result"
     assert state[lifecycle.STATUS]["last_historical_result"]["diff_hash"] == old_diff
     dispatch(branch, [same_case("after")])
     baseline = branch.gateway.current_diff_hash
-    edit = mutation_call(branch.gateway, action_id="rejected")
-    rejected = edit.model_copy(
-        update={
-            "arguments": {
-                **edit.arguments,
-                "old_text": edit.arguments["new_text"],
-                "new_text": "# too big\n" * 100,
-            }
-        }
+    edit = file_edit_call(branch.gateway, action_id="rejected")
+    rejected = revise_file_edit(
+        edit,
+        old_text=edit.arguments["edits"][0]["new_text"],
+        new_text="# too big\n" * 100,
     )
     dispatch(branch, [rejected])
     state, _ = current(as_branch(reopen(branch)))
@@ -351,7 +347,7 @@ def test_corrupt_case_artifact_blocks_pending_mutation(factory, corrupt):
             raise RuntimeError("crash")
 
     with pytest.raises(RuntimeError):
-        dispatch(branch, [mutation_call(branch.gateway)], checkpoint=crash)
+        dispatch(branch, [file_edit_call(branch.gateway)], checkpoint=crash)
     binding = branch._new_events(
         "public_case_bound" if corrupt == "definition" else "public_case_result_bound"
     )[0]
@@ -387,7 +383,7 @@ def test_correction_replays_cipher_without_plaintext_or_new_case_execution(facto
 @pytest.mark.parametrize(
     "ready,tools,next_tool",
     [
-        (False, ["replace_text", "run_probe"], "replace_text"),
+        (False, ["edit_files", "run_probe"], "edit_files"),
         (False, ["run_check", "run_probe"], "run_check"),
         (True, ["finish_task", "run_probe"], "run_probe"),
         (True, ["finish_task"], "finish_task"),
@@ -459,15 +455,11 @@ def test_four_arm_mock_repair_check_optional_case_finish_and_separate_audit(
     monkeypatch.setattr(rollout.feedback, "load_exact_openai_api_key", forbidden)
     monkeypatch.setattr(rollout.native.loop, "_live_source_preflight", forbidden)
     monkeypatch.setattr(rollout.native.loop, "_live_sandbox_preflight", forbidden)
-    repair = mutation_call(branches["B1"].gateway, action_id="repair")
-    repair = repair.model_copy(
-        update={
-            "arguments": {
-                **repair.arguments,
-                "old_text": repair.arguments["new_text"],
-                "new_text": repair.arguments["new_text"] + "  # revised",
-            }
-        }
+    repair = file_edit_call(branches["B1"].gateway, action_id="repair")
+    repair = revise_file_edit(
+        repair,
+        old_text=repair.arguments["edits"][0]["new_text"],
+        new_text=repair.arguments["edits"][0]["new_text"] + "  # revised",
     )
     calls = iter(
         [

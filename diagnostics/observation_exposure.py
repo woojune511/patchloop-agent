@@ -28,6 +28,7 @@ from patchloop.dev import completion_reproduction, original_obligation, runner
 from patchloop.dev.contracts import DevLimits, DevRunRequest
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
 from patchloop.dev.dependency_sources import normalize_roots
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
 from patchloop.repository import WorkspaceManager
@@ -185,7 +186,7 @@ def _settled_batch_state(prefix, old, package):
             "one acquired original failure required")
     require(all(result.workspace_diff_hash == empty for result in latest)
             and not any(event["event_type"] == "action_finished"
-                        and event["payload"]["result"]["tool"] == "replace_text"
+                        and event["payload"]["result"]["tool"] in MUTATION_TOOLS
                         and event["payload"]["result"]["status"] == "succeeded"
                         and event["payload"]["result"].get("error_code") is None
                         for event in prefix), "after-batch continuation requires unchanged base")
@@ -338,13 +339,15 @@ def _fork(source, cut_sequence, output, arm, *, new_cap_usd, mode, env_file,
         e["payload"]["result"]["action_id"]
         for e in prefix
         if e["event_type"] == "action_finished"
-        and e["payload"]["result"]["tool"] == "replace_text"
+        and e["payload"]["result"]["tool"] in MUTATION_TOOLS
         and e["payload"]["result"]["status"] == "succeeded"
         and e["payload"]["result"].get("error_code") is None
     }
     for event in prefix:
         if event["event_type"] == "action_started" and event["payload"]["action_id"] in accepted:
-            restore_candidate(workspace, event["payload"])
+            restore_candidate(
+                workspace, event["payload"], store=SimpleNamespace(read_bytes=read_parent),
+            )
     require(
         WorkspaceManager.diff_summary(workspace).patch_hash
         == expected_diff,
@@ -591,7 +594,7 @@ def rehearse(branch, client: ScriptedClient, *, probe_outcomes=None):
             require(call["name"] != "finish_task", "offline fork does not evaluate submissions")
             require(
                 branch.package.public.repository.url.startswith("snapshot://")
-                or call["name"] not in {"replace_text", "run_check"},
+                or call["name"] not in MUTATION_TOOLS | {"run_check"},
                 "real-task repair/check execution is outside synthetic rehearsal",
             )
     branch.journal.append("observation_rehearsal_started", {"arm": branch.arm, "provider_calls": 0})

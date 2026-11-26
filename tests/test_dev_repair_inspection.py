@@ -11,6 +11,7 @@ import yaml
 from pydantic import ValidationError
 from test_dev_mutation_attempt_budget import _consume, _state
 from test_dev_resume_v12 import SimulatedCrash, _request
+from test_dev_tools import file_edit_arguments
 from typer.testing import CliRunner
 
 from patchloop.artifacts import ArtifactStore
@@ -60,7 +61,7 @@ def test_either_budget_closes_reads_before_spending_the_repair_reserve(model, to
     assert not selected.exploration_allowed
     assert selected.max_parallel_reads == 0
     assert "read_file" not in selected.allowed_tools
-    assert ("replace_text" in selected.allowed_tools) is (min(model, tools) >= 4)
+    assert ("edit_files" in selected.allowed_tools) is (min(model, tools) >= 4)
     assert "finish_task" not in selected.allowed_tools
 
 
@@ -220,13 +221,13 @@ def _script(monkeypatch):
                     )
                 else:
                     call = RequestedTool(
-                        name="replace_text", action_id="repair", arguments={
+                        name="edit_files", action_id="repair", arguments=file_edit_arguments({
                             "path": self.mutation.path, "old_text": wrong,
                             "new_text": self.mutation.new_text, "occurrence": 1,
                             "hypothesis": "Parse complete CSV input.",
                             "expected_behavior": "Preserve public CSV rows.",
-                            "causal_revision": None,
-                        }, turn_decision={"mode": "mutate", "basis": "Repair the failed candidate"},
+                        }),
+                        turn_decision={"mode": "mutate", "basis": "Repair the failed candidate"},
                     )
                 turn = DevModelTurn(tool_calls=[call])
             else:
@@ -234,8 +235,8 @@ def _script(monkeypatch):
                 if turn.tool_calls[0].name == "search_files":
                     # This short model budget admits only the required first anchor read.
                     turn.tool_calls = [turn.tool_calls[1]]
-                if turn.tool_calls[0].name == "replace_text":
-                    turn.tool_calls[0].arguments["new_text"] = wrong
+                if turn.tool_calls[0].name == "edit_files":
+                    turn.tool_calls[0].arguments["edits"][0]["new_text"] = wrong
             for index, call in enumerate(turn.tool_calls):
                 call.action_id = f"boundary-{state['remaining_budget']['model_calls']}-{index}"
             return turn

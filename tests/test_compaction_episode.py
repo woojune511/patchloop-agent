@@ -8,7 +8,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_fresh_state_rollout import Adapter, start
 from test_model_state_episode import FailOnce
 
@@ -48,7 +48,7 @@ def tool(name, action_id, **arguments):
         arguments.setdefault("assessment", "Reviewed the public patch and remaining uncertainty.")
     mode = {
         "run_check": "verify",
-        "replace_text": "mutate",
+        "edit_files": "mutate",
         "finish_task": "finish",
         "read_file": "inspect",
         "stop_task": "stop",
@@ -103,7 +103,7 @@ def frozen_source_plan(tmp_path_factory):
     )
     start(old, "read", read_calls())
     journal.append("model_call_finished", {"turn_id": "read"})
-    start(old, "mutation", [mutation_call(gateway)])
+    start(old, "mutation", [file_edit_call(gateway)])
     journal.append("model_call_finished", {"turn_id": "mutation"})
     package = SimpleNamespace(public=gateway.public_task)
     context = loop._build_context(
@@ -270,14 +270,14 @@ def test_failed_seed_repair_recheck_finish_with_native_feedback(source_plan):
     e = initialize(source_plan, sandbox=FailOnce(LocalSandbox()), clock=lambda: 0)
     episode.execute_seed(e)
     assert e.gateway.visible_check_status()[0]["status"] == "FAIL"
-    mutation = mutation_call(e.gateway, action_id="repair")
-    new = mutation.arguments["new_text"]
+    mutation = file_edit_call(e.gateway, action_id="repair")
+    new = mutation.arguments["edits"][0]["new_text"]
     mutation = mutation.model_copy(
         update={
             "arguments": {
-                **mutation.arguments,
-                "old_text": new,
+                **mutation.arguments, "edits": [{**mutation.arguments["edits"][0], "old_text": new,
                 "new_text": new + "\n# public fixture repair\n",
+            }]
             }
         }
     )
@@ -322,7 +322,7 @@ def test_parallel_reads_memory_feedback_and_rejected_mutation_do_not_break_histo
     )
     adapter = CapturingAdapter(reads, tag="reads")
     episode.step(e, plan.package, adapter, ledger())
-    rejected = CapturingAdapter([mutation_call(e.gateway, action_id="stale")], tag="bad-edit")
+    rejected = CapturingAdapter([file_edit_call(e.gateway, action_id="stale")], tag="bad-edit")
     episode.step(e, plan.package, rejected, ledger())
     request = rejected.requests[0]
     outputs = [i for i in request["input"] if i.get("type") == "function_call_output"]

@@ -15,6 +15,7 @@ from diagnostics.segmented_input_audit import verify_turn
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact, PublicTask
 from patchloop.dev import runner
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root, runtime_content_hash
 from patchloop.util import canonical_json, sha256_bytes, sha256_json
@@ -42,14 +43,18 @@ def project(request):
             and canonical_json(view) == item["content"], "canonical current state required")
     state = view["state"]
     guidance = state["completion_guidance"]
+    action = guidance["next_action"]
+    mutation = action.get("tool") if isinstance(action, dict) else None
     require(state["workflow_gate"] == "needs_mutation"
             and guidance["stage"] == "needs_mutation"
             and guidance["submission_ready"] is False
-            and guidance["next_action"] == {"tool": "replace_text"}
-            and guidance["message"] == ORIGINAL, "unsupported mutation guidance")
+            and isinstance(mutation, str) and mutation in MUTATION_TOOLS
+            and action == {"tool": mutation}
+            and guidance["message"] == ORIGINAL.replace("replace_text", mutation),
+            "unsupported mutation guidance")
     require(not state["current_diff"]["patch"]
             and not state["current_diff"]["untracked_files"], "pre-edit checkpoint required")
-    require("replace_text" in {tool["name"] for tool in request["tools"]},
+    require(mutation in {tool["name"] for tool in request["tools"]},
             "mutation tool must remain available")
     guidance.update(next_action=None, message=FACTUAL)
     item["content"] = canonical_json(view)

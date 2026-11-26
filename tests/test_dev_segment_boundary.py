@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from test_dev_planning import request as mock_request
 from test_dev_runner import _crash_journal_once, _SimulatedCrash
 from test_dev_segments import assert_submitted, configured, records
+from test_dev_tools import file_edit_arguments
 from typer.testing import CliRunner
 
 from patchloop.cli import app
@@ -49,17 +50,17 @@ class RepairAdapter(MockDevAdapter):
                 )
             else:
                 call = RequestedTool(
-                    name="replace_text", action_id="boundary-repair",
-                    arguments={"path": self.mutation.path, "old_text": wrong,
+                    name="edit_files", action_id="boundary-repair",
+                    arguments=file_edit_arguments({"path": self.mutation.path, "old_text": wrong,
                                "new_text": self.mutation.new_text, "occurrence": 1,
                                "hypothesis": "Parse the complete CSV input.",
-                               "expected_behavior": "Return the public CSV rows."},
+                               "expected_behavior": "Return the public CSV rows."}),
                     turn_decision={"mode": "mutate", "basis": "Repair the observed return path."},
                 )
             return DevModelTurn(tool_calls=[call])
         turn = super()._next_action(context, tools)
-        if turn.tool_calls[0].name == "replace_text":
-            turn.tool_calls[0].arguments["new_text"] = wrong
+        if turn.tool_calls[0].name == "edit_files":
+            turn.tool_calls[0].arguments["edits"][0]["new_text"] = wrong
         return turn
 
 
@@ -126,7 +127,7 @@ def test_failure_read_repair_preserves_native_history_and_current_public_state(
     execution = views[before]["public_execution_summary"]
     assert "Other threads/subprocesses are unmeasured." in execution["interpretation"]
     assert views[after]["public_execution_summary"] == execution
-    assert "replace_text" in views[after]["available_tool_names"]
+    assert "edit_files" in views[after]["available_tool_names"]
     assert views[after]["remaining_budget"]["model_calls"] == (
         views[before]["remaining_budget"]["model_calls"] - 1
     )
@@ -243,7 +244,7 @@ def test_size_only_resume_keeps_mutation_and_handoff_idempotent(tmp_path, monkey
     _crash_journal_once(
         monkeypatch, event_type=boundary,
         when="before" if boundary == "action_finished" else "after",
-        predicate=lambda p: p["result"]["tool"] == "replace_text"
+        predicate=lambda p: p["result"]["tool"] == "edit_files"
         if boundary == "action_finished" else p["reason"] != "initial",
     )
     with pytest.raises(_SimulatedCrash):

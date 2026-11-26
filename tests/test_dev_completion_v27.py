@@ -156,9 +156,9 @@ def test_guidance_tracks_recheck_then_submission_without_rewriting_history(tmp_p
 @pytest.mark.parametrize("gate,statuses,allowed,next_action", [
     ("needs_mutation", ["NOT_RUN"], {"read_file", "stop_task"}, {"tool": "read_file"}),
     ("needs_mutation", ["NOT_RUN"], {"search_files", "stop_task"}, {"tool": "search_files"}),
-    ("needs_mutation", ["NOT_RUN"], {"replace_text", "stop_task"}, {"tool": "replace_text"}),
-    ("needs_visible_checks", ["FAIL"], {"replace_text", "read_file", "stop_task"},
-     {"tool": "replace_text"}),
+    ("needs_mutation", ["NOT_RUN"], {"edit_files", "stop_task"}, {"tool": "edit_files"}),
+    ("needs_visible_checks", ["FAIL"], {"edit_files", "read_file", "stop_task"},
+     {"tool": "edit_files"}),
     ("needs_visible_checks", ["FAIL"], {"read_file", "stop_task"}, {"tool": "read_file"}),
     ("needs_visible_checks", ["NOT_RUN"], {"run_check", "stop_task"},
      {"tool": "run_check", "check_id": "contract"}),
@@ -187,11 +187,11 @@ def test_guidance_is_advisory_and_recommends_only_an_offered_action(
         assert next_action["tool"] in allowed
     described_unavailable = {
         tool for tool in {
-        "read_file", "search_files", "replace_text", "run_check", "finish_task",
+        "read_file", "search_files", "edit_files", "run_check", "finish_task",
         } - allowed if tool in result["message"]
     }
     if described_unavailable:
-        assert described_unavailable == {"replace_text"}
+        assert described_unavailable == {"edit_files"}
         assert result["stage"] == "needs_source_evidence"
         assert "temporarily unavailable" in result["message"]
 

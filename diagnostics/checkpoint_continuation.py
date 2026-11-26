@@ -26,6 +26,7 @@ from patchloop.dev import native_compaction, runner
 from patchloop.dev.contracts import DevRunRequest
 from patchloop.dev.conversation import history_metadata
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
 from patchloop.repository import WorkspaceManager
@@ -143,11 +144,11 @@ def restore(
         source_events = DevJournal(source.root, source.run_id).events()
         inherited = source_events[:receipt["cutoff_sequence"]]
         mutations = [e["payload"] for e in inherited if e["event_type"] == "action_started"
-                     and e["payload"]["tool"] == "replace_text"]
+                     and e["payload"]["tool"] in MUTATION_TOOLS]
         if extension_fork:
             accepted = {e["payload"]["action_id"] for e in inherited
                         if e["event_type"] == "action_finished"
-                        and e["payload"]["result"]["tool"] == "replace_text"
+                        and e["payload"]["result"]["tool"] in MUTATION_TOOLS
                         and e["payload"]["result"]["error_code"] is None}
             mutations = [m for m in mutations if m["action_id"] in accepted]
             require(bool(mutations), "accepted mutation required")
@@ -263,9 +264,11 @@ def restore(
         if review_fork:
             from diagnostics.cleanup_information_checkpoint import restore_candidate
             for mutation in loaded.mutations:
-                restore_candidate(workspace, mutation)
-        else:
+                restore_candidate(workspace, mutation, store=loaded.store)
+        elif loaded.mutation is None:
             backend.restore_candidate(workspace, loaded.mutation)
+        else:
+            backend.restore_candidate(workspace, loaded.mutation, store=loaded.store)
     runner._validate_resumed_workspace(workspace, journal)
     request = restored_request(source, envelope, output)
     pricing = pricing_for_model(envelope.model)

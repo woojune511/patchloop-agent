@@ -12,6 +12,7 @@ from test_candidate_review_repair import request as mock_request
 from test_candidate_review_repair import seed
 from test_checkpoint_continuation import stop_steps
 from test_dev_probes import FakeProbe
+from test_dev_tools import file_edit_arguments
 from test_observation_comparison import resolver
 
 from diagnostics import candidate_review_repair as seeded
@@ -102,12 +103,13 @@ def test_seeded_pair_actual_inputs_have_no_inherited_check_credit_and_reach_eval
                     )
                 elif self.step == 2:
                     call = RequestedTool(
-                        name="replace_text", action_id="repair-current",
-                        arguments={"path": self.mutation.path, "old_text": self.mutation.old_text,
+                        name="edit_files", action_id="repair-current",
+                        arguments=file_edit_arguments({
+                            "path": self.mutation.path, "old_text": self.mutation.old_text,
                                    "new_text": self.mutation.new_text, "occurrence": 1,
                                    "hypothesis": self.mutation.hypothesis,
                                    "expected_behavior": self.mutation.expected_behavior,
-                                   "causal_revision": None},
+                                   "causal_revision": None}),
                         turn_decision=PublicTurnDecision(mode="mutate", basis="Preserve CSV rows."),
                     )
                 else:

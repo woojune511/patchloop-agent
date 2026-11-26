@@ -6,7 +6,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_fresh_state_rollout import Adapter, start
 
 from diagnostics import current_source_rollout as rollout
@@ -65,7 +65,7 @@ def test_a_b_change_only_latest_selected_source_delivery(branch):
 @pytest.mark.parametrize("label", ["A1", "B1"])
 def test_new_exchange_preserves_prefix_and_ciphertext_once(branch, label):
     branch.label = label
-    adapter = FullAdapter([mutation_call(branch.gateway)])
+    adapter = FullAdapter([file_edit_call(branch.gateway)])
     prepared = prepare(branch, adapter)
     prefix = copy.deepcopy(prepared[1]["input"])
     rollout.common.dispatch(branch, adapter, ledger(), prepared)
@@ -110,7 +110,7 @@ def test_eight_response_bound_stops_before_count(branch):
 @pytest.mark.parametrize("fault", ["dispatch_recorded", "provider_returned", "usage_recorded",
                                    "decision_recorded", "actions_finished", "batch_finished"])
 def test_crash_does_not_retry_provider_or_mutation(branch, fault):
-    adapter = FullAdapter([mutation_call(branch.gateway)])
+    adapter = FullAdapter([file_edit_call(branch.gateway)])
     prepared = prepare(branch, adapter)
 
     def crash(point):
@@ -148,7 +148,7 @@ def test_full_shared_cap_censors_before_create(branch):
 
 def test_mock_mutation_check_finish_with_inline_history(branch):
     branch.label = "B1"
-    calls = [mutation_call(branch.gateway), RequestedTool(
+    calls = [file_edit_call(branch.gateway), RequestedTool(
         name="run_check", action_id="new-check", arguments={"check_id": "existing-unit-tests"},
         turn_decision=PublicTurnDecision(mode="verify", basis="Check repaired public code"),
     ), RequestedTool(name="finish_task", action_id="new-finish", arguments={

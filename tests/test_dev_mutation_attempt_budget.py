@@ -131,7 +131,7 @@ def test_mutation_attempt_forecast_matches_2728_independent_failure_paths():
                                 count, passed, unused, mutations, True, True, False, retry,
                             )
                             assert policy.optional_mutation_completion_calls == count + 2
-                            assert "replace_text" in policy.allowed_tools
+                            assert "edit_files" in policy.allowed_tools
                             if policy.optional_mutation_protected_calls != expected:
                                 mismatches.append((
                                     count, passed, unused, mutations, retry,
@@ -155,7 +155,7 @@ def test_last_mutation_reserves_initial_rejection_without_hiding_edit(statuses, 
     assert horizon["minimum_calls"] == 4
     assert horizon["protected_calls"] == 6
     assert horizon["minimum_possible"] is True
-    assert "replace_text" in policy.allowed_tools
+    assert "edit_files" in policy.allowed_tools
     protected = min(model, tools) >= 6
     assert horizon["protected_possible"] is protected
     assert bool(horizon["recovery_warning"]) is not protected
@@ -245,13 +245,13 @@ def test_six_call_protected_path_survives_rejection_read_edit_checks_and_finish(
     gateway, counters = _state(("FAIL", "NOT_RUN"), model=6)
     before = _policy(gateway, counters)
     assert before.optional_mutation_protected_calls == 6
-    _consume(counters, "replace_text", succeeded=False)
+    _consume(counters, "edit_files", succeeded=False)
     after_rejection = _policy(gateway, counters)
     assert after_rejection.completion_budget_calls == 4
-    assert {"replace_text", "read_file"} <= after_rejection.allowed_tools
+    assert {"edit_files", "read_file"} <= after_rejection.allowed_tools
     _consume(counters, "read_file", output={"new_span_count": 0})
-    assert "replace_text" in _policy(gateway, counters).allowed_tools
-    _consume(counters, "replace_text")
+    assert "edit_files" in _policy(gateway, counters).allowed_tools
+    _consume(counters, "edit_files")
     gateway.accepted_mutations += 1
     gateway.statuses = dict.fromkeys(gateway.statuses, "NOT_RUN")
     for check_id in gateway.statuses:

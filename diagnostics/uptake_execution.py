@@ -28,6 +28,7 @@ from patchloop.artifacts import ArtifactStore
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev import native_compaction, runner, segments
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
 from patchloop.repository import WorkspaceManager
@@ -604,7 +605,7 @@ def run_row(branch, group, oracle_source, *, client=None):
         "first_input_verified": bool(requests and budget.counts),
         "accepted_new_edits": sum(
             e["event_type"] == "action_finished"
-            and e["payload"]["result"]["tool"] == "replace_text"
+            and e["payload"]["result"]["tool"] in MUTATION_TOOLS
             and e["payload"]["result"]["status"] == "succeeded"
             and not e["payload"]["result"].get("error_code")
             for e in new_events
@@ -697,7 +698,7 @@ def offline_environment(branch, client, observation, *, fixture_evaluation=False
             require(
                 fixture
                 or call["name"]
-                not in {"replace_text", "run_check", "finish_task", "run_tests", "run_probe"},
+                not in MUTATION_TOOLS | {"run_check", "finish_task", "run_tests", "run_probe"},
                 "remote-task execution is outside a provider-free rehearsal",
             )
     probes = []

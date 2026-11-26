@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_dev_tools import file_edit_arguments
 from test_mutation_advice_checkpoint import source as source  # noqa: F401
 
 from diagnostics import checkpoint_continuation as continuation
@@ -23,6 +24,9 @@ def packet(source, tmp_path_factory):
 
 
 def call(name, arguments, mode):
+    if name == "edit_files":
+        return {"name": name, "action_id": "offline_" + name,
+                "arguments": file_edit_arguments(arguments)}
     if name == "finish_task":
         arguments = {"assessment": "Reviewed the public patch and remaining uncertainty.",
                      **arguments}
@@ -71,7 +75,7 @@ def test_edit_check_submit_through_restored_gateway(packet, tmp_path, arm):
     }
     args.update(occurrence=1, causal_revision=None)
     steps = [
-        [call("replace_text", args, "mutate")],
+        [call("edit_files", args, "mutate")],
         [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
         [call("finish_task", {}, "finish")],
     ]
@@ -107,7 +111,7 @@ def test_edit_check_submit_through_restored_gateway(packet, tmp_path, arm):
         for event in branch.journal.events()[branch.inherited_events :]:
             p = event["payload"]
             if event["event_type"] != "action_started" or p["tool"] not in {
-                "replace_text",
+                "edit_files",
                 "run_check",
             }:
                 continue
@@ -115,7 +119,7 @@ def test_edit_check_submit_through_restored_gateway(packet, tmp_path, arm):
                 name=p["tool"],
                 action_id=p["action_id"],
                 arguments=p["arguments"],
-                turn_decision=p["turn_decision"],
+                turn_decision=p.get("turn_decision"),
             )
             assert gateway.execute(recorded).replayed
             changed = recorded.model_copy(update={"arguments": {}})
@@ -153,7 +157,7 @@ def test_failed_visible_check_cannot_become_acceptance(packet, tmp_path):
     }
     args.update(new_text="def parse_rows(text):\n    return []", occurrence=1, causal_revision=None)
     steps = [
-        [call("replace_text", args, "mutate")],
+        [call("edit_files", args, "mutate")],
         [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
         *stop_steps(),
     ]

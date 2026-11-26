@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from test_counterexample_review_rollout import Adapter, Checks, action
 from test_dev_probes import FakeProbe, probe_call
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls, revise_file_edit
 from test_fresh_state_rollout import start
 
 from diagnostics import failure_given_repair_rollout as rollout
@@ -50,7 +50,7 @@ def factory(gateway_factory, monkeypatch):
             scoped.setattr(journal, "append", lambda kind, value: append(
                 kind, {**value, "diagnostic_inherited": True}))
             for label, calls in [("seed-read", read_calls()), *([
-                ("seed-mutation", [mutation_call(gateway)]),
+                ("seed-mutation", [file_edit_call(gateway)]),
                 ("seed-check", [action("run_check", "seed-check", check_id="existing-unit-tests")]),
             ] if checked else [])]:
                 start(branch, label, calls)
@@ -112,7 +112,7 @@ def test_report_is_durable_single_overlay_in_context_and_input_without_counter_c
 
 def test_repair_probe_check_finish_keep_cipher_native_history_and_expire_report(factory):
     branch = factory()
-    initial = dispatch(branch, [mutation_call(branch.gateway)])
+    initial = dispatch(branch, [file_edit_call(branch.gateway)])
     after = prepare(branch)[1]
     assert after["input"][:len(initial["input"])] == initial["input"]
     currency = reconstruct_state(after["input"])[rollout.design.FIELD]["currency"]
@@ -147,15 +147,17 @@ def test_public_pass_can_finish_without_repair_or_probe_not_new_success(factory)
 
 def test_rollback_keeps_report_current_and_no_forced_recovery_read(factory):
     branch = factory()
-    edit = mutation_call(branch.gateway)
-    oversized = edit.model_copy(update={"arguments": {
-        **edit.arguments, "new_text": edit.arguments["new_text"] + "\n# excessive\n" * 100}})
+    edit = file_edit_call(branch.gateway)
+    oversized = revise_file_edit(
+        edit,
+        new_text=edit.arguments["edits"][0]["new_text"] + "\n# excessive\n" * 100,
+    )
     baseline = branch.gateway.current_diff_hash
     dispatch(branch, [oversized])
     state = reconstruct_state(prepare(branch)[1]["input"])
     assert branch.gateway.current_diff_hash == baseline and branch.gateway.accepted_mutations == 0
     assert state[rollout.design.FIELD]["currency"] == "current_candidate"
-    assert "replace_text" in state["available_tool_names"]
+    assert "edit_files" in state["available_tool_names"]
     assert state["last_failed_mutation"] is not None
 
 
@@ -191,7 +193,7 @@ def test_incomplete_correction_and_report_survive_reopen_without_plain_reasoning
 ])
 def test_crash_reopen_never_retries_provider_or_duplicates_mutation(factory, fault, code):
     branch = factory()
-    adapter = Adapter([mutation_call(branch.gateway)])
+    adapter = Adapter([file_edit_call(branch.gateway)])
 
     def crash(point):
         if point == fault:
@@ -222,7 +224,7 @@ def test_corrupt_report_before_pending_action_stops_replay(factory):
             raise RuntimeError("crash")
 
     with pytest.raises(RuntimeError):
-        dispatch(branch, [mutation_call(branch.gateway)], checkpoint=crash)
+        dispatch(branch, [file_edit_call(branch.gateway)], checkpoint=crash)
     binding = branch._new_events("operator_feedback_bound")[0]
     ref = Artifact.model_validate(binding["report_artifact"])
     Path(ref.path).write_bytes(b"corrupted")

@@ -36,7 +36,7 @@ def test_continuous_advice_removal(correct_source, tmp_path, scenario):
         [call("read_file", {"path": "mini_data_utils/csvlite.py", "start_line": 1,
                             "end_line": 90}, "inspect")]]
     if scenario == "edit":
-        steps.append([call("replace_text", {
+        steps.append([call("edit_files", {
             "path": "mini_data_utils/csvlite.py",
             "old_text": "Parse CSV text into rows while preserving quoted values.",
             "new_text": "Parse CSV text into rows while preserving quoted fields.",

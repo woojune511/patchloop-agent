@@ -473,7 +473,7 @@ def test_fixture_edit_check_finish_uses_single_sealed_assessment(source, tmp_pat
     arguments.update(occurrence=1, causal_revision=None)
     client = ScriptedClient(
         [
-            [call("replace_text", arguments, "mutate")],
+            [call("edit_files", arguments, "mutate")],
             [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
             [call("finish_task", {}, "finish")],
         ]

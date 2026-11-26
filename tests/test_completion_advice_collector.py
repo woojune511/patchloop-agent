@@ -41,7 +41,7 @@ def test_collector(failed_source, source, tmp_path, monkeypatch, failure):
     steps = [[call("run_check", {"check_id": "existing-unit-tests"}, "verify")], *stop_steps()]
     if failure == "repair":
         mutation = MOCK_MUTATIONS["csv-quoted-newline"]
-        edit = call("replace_text", {
+        edit = call("edit_files", {
             "path": mutation.path,
             "old_text": mutation.old_text.replace("return rows", "return []"),
             "new_text": mutation.new_text, "occurrence": 1, "causal_revision": None,

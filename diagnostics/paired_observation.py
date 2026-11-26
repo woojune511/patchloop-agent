@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from diagnostics import discovery_probe_expectation as expectation
 from patchloop.dev import probe_replay
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.errors import ContractError
 from patchloop.util import canonical_json, sha256_json, sha256_text
 
@@ -248,7 +249,7 @@ def project(events, diff_hash=None):
             starts[payload["action_id"]] = payload
         if kind == "action_finished":
             observed = payload["result"]
-            if (observed["tool"] == "replace_text" and observed["status"] == "succeeded"
+            if (observed["tool"] in MUTATION_TOOLS and observed["status"] == "succeeded"
                     and observed.get("output", {}).get("worktree_diff_hash", seed) != seed):
                 mutated = True
             start = starts.get(observed["action_id"], {})

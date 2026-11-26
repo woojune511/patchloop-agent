@@ -68,6 +68,8 @@ Fresh dev/repair defaults allow 12 edits; explicit task/invocation limits still 
 batch/undo spends one edit; uncertain rollback remains pending.
 Recorded `replace_text` calls retain their schema, action identity and recovery
 logic. Full-run resume still requires the runtime hash recorded in the envelope.
+Replay diagnostics distinguish both receipt shapes. Historical replacement receipts
+retain their exact anchor, and file transactions use their saved byte images.
 See [file transactions](file-transactions.md) for fields and recovery.
 
 Submit a nonempty tracked diff only after all required checks pass on it.

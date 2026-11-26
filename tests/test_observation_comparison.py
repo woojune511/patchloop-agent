@@ -112,7 +112,7 @@ def test_six_rows_use_real_collector_and_isolated_fixture_evaluation(manifest, s
                 "verify",
             )
         ],
-        [call("replace_text", args, "mutate")],
+        [call("edit_files", args, "mutate")],
         [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
         [call("finish_task", {}, "finish")],
     ]

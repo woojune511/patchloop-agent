@@ -79,11 +79,11 @@ def test_failure_currency_and_advice_follow_evidence_and_offered_tools(diff, cur
         assert (
             "not the current candidate" in guidance or "not a current-candidate verdict" in guidance
         )
-        assert "replace_text" not in guidance
+        assert "edit_files" not in guidance
         assert ("run_check" in guidance) == ("run_check" in allowed)
     else:
         assert guidance.startswith("This check failed on the current diff.")
-        assert ("replace_text" in guidance) == ("replace_text" in allowed)
+        assert ("edit_files" in guidance) == ("edit_files" in allowed)
     assert failure == before
 
 

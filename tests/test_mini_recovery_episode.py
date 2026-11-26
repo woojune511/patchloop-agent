@@ -7,7 +7,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_model_state_episode import FailOnce, MultiAdapter, call
 from test_model_state_episode import episodes as _episodes
 from test_model_state_episode_collector import Client, initializer, run
@@ -154,17 +154,17 @@ def test_public_failure_at_eighth_response_can_mutate_recheck_and_finish(episode
     for index in range(6):
         step(lambda _, i=index: [c.model_copy(update={"action_id": f"read-{i}-{c.action_id}"})
                                 for c in read_calls()], str(index))
-    step(lambda e: [mutation_call(e.gateway)], "first-mutation")
+    step(lambda e: [file_edit_call(e.gateway)], "first-mutation")
     for e in pair:
         e.gateway.sandbox = FailOnce(e.gateway.sandbox)
     step(lambda _: [call("run_check", "failed", check_id="existing-unit-tests")], "failed")
     assert all(e.new_provider_calls == 8 and e.terminal is None for e in pair)
 
     def repair(e):
-        c = mutation_call(e.gateway, action_id="repair")
+        c = file_edit_call(e.gateway, action_id="repair")
         source = MOCK_MUTATIONS["csv-quoted-newline"]
-        c.arguments["old_text"] = source.new_text
-        c.arguments["new_text"] = source.new_text + "\n# mock recovery candidate\n"
+        c.arguments["edits"][0]["old_text"] = source.new_text
+        c.arguments["edits"][0]["new_text"] = source.new_text + "\n# mock recovery candidate\n"
         return [c]
 
     after = step(repair, "repair")

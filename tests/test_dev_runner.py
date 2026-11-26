@@ -500,7 +500,7 @@ def test_zero_gain_plateau_remains_soft_and_coverage_resets_telemetry(
     assert closed.exploration_state == "open"
     assert closed.commitment_action_state == "advisory"
     assert closed.closure_reason is None
-    assert {"read_file", "search_files", "replace_text"}.issubset(closed.allowed_tools)
+    assert {"read_file", "search_files", "edit_files"}.issubset(closed.allowed_tools)
     closed_signal = runner._commitment_signal(gateway, counters, closed)  # noqa: SLF001
     assert closed_signal is not None
     assert closed_signal["state"] == "review_information_value"
@@ -578,7 +578,7 @@ def test_failed_mutation_policy_preserves_public_inspection_and_current_anchor(
     assert gateway.last_mutation_failure_class() == "anchor_invalid"
     assert stale_policy.targeted_mutation_repair_inspection is False
     assert stale_policy.targeted_read_paths == ()
-    assert {"read_file", "search_files", "replace_text"}.issubset(stale_policy.allowed_tools)
+    assert {"read_file", "search_files", "edit_files"}.issubset(stale_policy.allowed_tools)
 
     gateway.public_task = gateway.public_task.model_copy(
         update={
@@ -591,7 +591,7 @@ def test_failed_mutation_policy_preserves_public_inspection_and_current_anchor(
     assert gateway.last_mutation_failure_class() == "scope_violation"
     assert scope_policy.targeted_mutation_repair_inspection is False
     assert scope_policy.targeted_read_paths == ()
-    assert {"read_file", "search_files", "replace_text"}.issubset(scope_policy.allowed_tools)
+    assert {"read_file", "search_files", "edit_files"}.issubset(scope_policy.allowed_tools)
 
 
 def test_failed_mutation_lineage_is_telemetry_not_an_inspection_mask(
@@ -649,7 +649,7 @@ def test_failed_mutation_lineage_is_telemetry_not_an_inspection_mask(
     assert counters.failed_mutation_repair_turns == 1
     repeated_policy = runner._tool_policy(gateway, counters, DevLimits())  # noqa: SLF001
     assert repeated_policy.targeted_mutation_repair_inspection is False
-    assert {"read_file", "search_files", "replace_text"}.issubset(repeated_policy.allowed_tools)
+    assert {"read_file", "search_files", "edit_files"}.issubset(repeated_policy.allowed_tools)
 
     revised = gateway.execute(
         stale_replacement(
@@ -709,7 +709,7 @@ def test_completion_horizon_becomes_impossible_after_a_failed_mutation() -> None
     before = runner._tool_policy(gateway, counters, limits)  # noqa: SLF001
     assert before.minimum_completion_calls == 4
     assert before.completion_possible is True
-    assert "replace_text" in before.allowed_tools
+    assert "edit_files" in before.allowed_tools
 
     counters.model_calls += 1
     counters.tool_actions += 1
@@ -792,7 +792,7 @@ def test_failed_optional_mutation_preserves_a_previously_checked_baseline() -> N
 
     assert policy.workflow_gate == "ready_to_submit"
     assert policy.minimum_completion_calls == 1
-    assert {"replace_text", "finish_task", "read_file", "search_files"}.issubset(
+    assert {"edit_files", "finish_task", "read_file", "search_files"}.issubset(
         policy.allowed_tools
     )
     assert "run_check" not in policy.allowed_tools
@@ -3164,7 +3164,7 @@ def test_mock_resume_replays_durable_work_without_duplicate_mutation(
             monkeypatch,
             event_type="action_finished",
             when="before",
-            predicate=lambda payload: payload.get("result", {}).get("tool") == "replace_text",
+            predicate=lambda payload: payload.get("result", {}).get("tool") == "edit_files",
         )
     elif crash_case == "check_result_recorded":
         _crash_journal_once(
@@ -3206,7 +3206,7 @@ def test_mock_resume_replays_durable_work_without_duplicate_mutation(
         for row in journal.events()
         if row["event_type"] == "action_finished"
     ]
-    mutation_results = [row for row in action_results if row["tool"] == "replace_text"]
+    mutation_results = [row for row in action_results if row["tool"] == "edit_files"]
     assert len(mutation_results) == 1
     assert len([row for row in journal.events() if row["event_type"] == "run_resumed"]) == 1
 

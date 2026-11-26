@@ -11,6 +11,7 @@ from test_dev_completion_v27 import _batch, _check
 from test_dev_feedback_integration_v18 import _input
 from test_dev_notes_lifecycle_v15 import _gateway, _mutation, _read, _restart
 from test_dev_resume_v12 import SimulatedCrash, _request
+from test_dev_tools import file_edit_arguments
 
 import patchloop.dev.runner as runner
 from patchloop.contracts import RegisteredCheck
@@ -210,12 +211,12 @@ def _script(monkeypatch, *, fail_after_repair=False, cleanup_failed=False, expir
                     )])
                 else:
                     turn = DevModelTurn(tool_calls=[RequestedTool(
-                        name="replace_text", action_id="repair", arguments={
+                        name="edit_files", action_id="repair", arguments=file_edit_arguments({
                             "path": self.mutation.path, "old_text": "import csv",
                             "new_text": "import csv  # repair-recheck", "occurrence": 1,
                             "hypothesis": "Synthetic repair for feedback ordering.",
                             "expected_behavior": "Observe the mocked check on the new diff.",
-                        }, turn_decision=PublicTurnDecision(mode="mutate", basis="Mock repair."),
+                        }), turn_decision=PublicTurnDecision(mode="mutate", basis="Mock repair."),
                     )])
             else:
                 turn = super().next_turn(context, tools)
@@ -269,7 +270,9 @@ def test_crash_resume_preserves_order_and_counts(tmp_path, monkeypatch, boundary
     contexts, sandbox = _script(monkeypatch)
     request = _request(tmp_path).model_copy(update={"repair_recheck": True})
     original_append = DevJournal.append
-    original_replace = WorkspaceManager.atomic_replace_source
+    from patchloop.dev import file_transaction
+
+    original_replace = file_transaction._write_one
     crashed = False
 
     def crash():
@@ -295,13 +298,13 @@ def test_crash_resume_preserves_order_and_counts(tmp_path, monkeypatch, boundary
             crash()
         return event
 
-    def replace(workspace, path, content):
-        original_replace(workspace, path, content)
+    def write(workspace, change, content):
+        original_replace(workspace, change, content)
         if boundary == "mutation_applied" and b"# repair-recheck" in content:
             crash()
 
     monkeypatch.setattr(DevJournal, "append", append)
-    monkeypatch.setattr(WorkspaceManager, "atomic_replace_source", staticmethod(replace))
+    monkeypatch.setattr(file_transaction, "_write_one", write)
     with pytest.raises(SimulatedCrash):
         runner.run_dev(request)
     assert len(contexts) == 4
@@ -314,7 +317,7 @@ def test_crash_resume_preserves_order_and_counts(tmp_path, monkeypatch, boundary
     events = DevJournal(tmp_path, run_id).events()
     assert sum(e["event_type"] == "repair_recheck_started" for e in events) == 1
     assert sum(e["event_type"] == "repair_recheck_finished" for e in events) == 1
-    assert sum(e["event_type"] == "action_started" and e["payload"]["tool"] == "replace_text"
+    assert sum(e["event_type"] == "action_started" and e["payload"]["tool"] == "edit_files"
                for e in events) == 2
 
 

@@ -33,7 +33,7 @@ def correct_source(source, tmp_path_factory):
             ("path", "old_text", "new_text", "hypothesis", "expected_behavior")}
     args.update(occurrence=1, causal_revision=None)
     result = continuation.rehearse(branch, continuation.ScriptedClient([
-        [call("replace_text", args, "mutate")],
+        [call("edit_files", args, "mutate")],
         [call("run_check", {"check_id": "existing-unit-tests"}, "verify")], *stop_steps()]))
     assert result["result"]["terminal"] == "AGENT_STOPPED"
     return Source(branch.root, branch.journal.run_id,

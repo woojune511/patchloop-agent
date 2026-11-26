@@ -22,6 +22,7 @@ from patchloop.contracts import Artifact
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev import runner
 from patchloop.dev.contracts import DevRunRequest
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.repository import WorkspaceManager
 from patchloop.util import sha256_bytes
@@ -34,7 +35,7 @@ FIELD = "operator_public_observation"
 def accepted_edits(events):
     return sum(
         e["event_type"] == "action_finished"
-        and e["payload"]["result"]["tool"] == "replace_text"
+        and e["payload"]["result"]["tool"] in MUTATION_TOOLS
         and e["payload"]["result"]["status"] == "succeeded"
         and not e["payload"]["result"].get("error_code")
         for e in events

@@ -108,10 +108,10 @@ def test_actual_inputs_explain_source_edit_check_submit_transitions(
     assert initial["mutation_readiness"]["state"] == "needs_anchor_evidence"
     assert initial["action_horizon"]["completion_possible"]
     assert not initial["action_horizon"]["mutation_completion_horizon"]["minimum_possible"]
-    assert "replace_text" not in initial["available_tool_names"]
+    assert "edit_files" not in initial["available_tool_names"]
     assert "temporarily unavailable" in captured[0]["message"]
     assert "reevaluated with remaining budgets" in captured[0]["message"]
-    assert "replace_text" in states[1]["available_tool_names"]
+    assert "edit_files" in states[1]["available_tool_names"]
     assert states[1]["mutation_readiness"]["state"] == "ready_to_attempt"
     assert all(s["public_task"] == initial["public_task"] for s in states)
     assert initial["current_diff"]["patch"] == states[1]["current_diff"]["patch"] == ""
@@ -149,7 +149,7 @@ def test_actual_inputs_explain_source_edit_check_submit_transitions(
                if e["event_type"] == "action_finished"]
     assert {result["tool"] for result in results[:2]} == {"search_files", "read_file"}
     assert [result["tool"] for result in results[2:]] == [
-        "replace_text", "run_check", "finish_task",
+        "edit_files", "run_check", "finish_task",
     ]
     assert results[-1]["output"]["assessment"] == assessment
     assert results[-2]["workspace_diff_hash"] == results[-1]["output"]["patch_hash"]
@@ -171,7 +171,7 @@ def test_edit_stays_rejected_until_current_editable_source_is_observed(tmp_path)
     _read(gateway)
     after_read = json.loads(_context(gateway, []))["completion_guidance"]
     assert after_read["stage"] == "needs_mutation"
-    assert after_read["next_action"] == {"tool": "replace_text"}
+    assert after_read["next_action"] == {"tool": "edit_files"}
     before_restart = gateway.journal.path.read_bytes()
     restored = _restart(gateway)
     assert json.loads(_context(restored, []))["completion_guidance"] == after_read

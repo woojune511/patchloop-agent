@@ -21,6 +21,7 @@ from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact
 from patchloop.dev import runner
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
+from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
 from patchloop.repository import WorkspaceManager
@@ -194,11 +195,11 @@ def restore(source: Source, sequence: int, output: Path, *, conan_materializatio
                                loaded.package.public.repository.base_commit)
     accepted = {e["payload"]["action_id"] for e in loaded.prefix
                 if e["event_type"] == "action_finished"
-                and e["payload"]["result"]["tool"] == "replace_text"
+                and e["payload"]["result"]["tool"] in MUTATION_TOOLS
                 and e["payload"]["result"]["error_code"] is None}
     for event in loaded.prefix:
         if event["event_type"] == "action_started" and event["payload"]["action_id"] in accepted:
-            restore_candidate(workspace, event["payload"])
+            restore_candidate(workspace, event["payload"], store=loaded.reader)
     runner._validate_resumed_workspace(workspace, journal)
     require(manager.diff_summary(workspace).patch_hash == loaded.diff["patch_hash"],
             "restored candidate differs")
@@ -286,14 +287,14 @@ class SharedBudget:
         self._ready()
         require(self.pending is None, "unsettled dispatch")
         allowed = REVIEW_TOOLS if self.phase == "review" else REVIEW_TOOLS | {
-            "replace_text", "run_check", "finish_task", "stop_task"}
+            "run_check", "finish_task", "stop_task"} | MUTATION_TOOLS
         require(name in allowed, "tool not allowed")
         require(self.actions < 48 and (self.phase != "review" or self.review_actions < 12),
                 "action budget exhausted")
-        require(name != "replace_text" or self.edits < 2, "edit budget exhausted")
+        require(name not in MUTATION_TOOLS or self.edits < 2, "edit budget exhausted")
         self.actions += 1
         self.review_actions += int(self.phase == "review")
-        self.edits += int(name == "replace_text")  # Conservative attempt reservation.
+        self.edits += int(name in MUTATION_TOOLS)  # Conservative attempt reservation.
 
     def repair(self):
         require(not self.stopped and self.pending is None, "uncertain handoff")

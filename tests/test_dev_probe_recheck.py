@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from test_dev_planning import request as mock_request
 from test_dev_probe_cases import REPRODUCER, ExecutingProbe, call, setup_gateway
 from test_dev_runner import _crash_journal_once, _enveloped_run_id, _SimulatedCrash
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_arguments, mutation_call, read_calls
 from typer.testing import CliRunner
 
 from patchloop.cli import app
@@ -216,19 +216,20 @@ def test_wrong_edit_feedback_then_real_repair_and_final_evaluation(tmp_path, mon
                 action = read_calls()[1].model_copy(update={"action_id": "refresh-repair"})
             else:
                 action = RequestedTool(
-                    name="replace_text", action_id="real-repair", arguments={
+                    name="edit_files", action_id="real-repair", arguments=file_edit_arguments({
                         "path": self.mutation.path, "old_text": self.mutation.old_text,
                         "new_text": self.mutation.new_text, "occurrence": 1,
                         "hypothesis": "The executed reproducer still fails after the first edit.",
                         "expected_behavior": "Preserve quoted newlines through the public parser.",
-                    }, turn_decision=PublicTurnDecision(
+                    }), turn_decision=PublicTurnDecision(
                         mode="mutate", basis="Use observed failure.",
                     ),
                 )
             return DevModelTurn(tool_calls=[action])
         turn = original(self, context_text, tools)
-        if turn.tool_calls[0].name == "replace_text":
-            turn.tool_calls[0].arguments["new_text"] = self.mutation.old_text + "\n# experiment\n"
+        if turn.tool_calls[0].name == "edit_files":
+            edit = turn.tool_calls[0].arguments["edits"][0]
+            edit["new_text"] = self.mutation.old_text + "\n# experiment\n"
         return turn
 
     monkeypatch.setattr(MockDevAdapter, "next_turn", next_turn)

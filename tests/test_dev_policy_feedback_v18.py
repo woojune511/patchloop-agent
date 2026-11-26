@@ -134,7 +134,7 @@ def test_newly_acquired_anchor_can_change_the_conditional_successor():
     gateway.anchor = False
     before = runner._tool_policy(gateway, counters, limits)
     assert before.required_inspection_for_completion
-    assert "replace_text" not in before.allowed_tools
+    assert "edit_files" not in before.allowed_tools
     after_counters = _complete_read(counters)
     unchanged = runner._tool_policy(gateway, after_counters, limits)
     assert unchanged.allowed_tools == {"stop_task"}
@@ -144,7 +144,7 @@ def test_newly_acquired_anchor_can_change_the_conditional_successor():
     gateway.anchor = True
     with_new_evidence = runner._tool_policy(gateway, after_counters, limits)
     assert with_new_evidence.completion_possible
-    assert "replace_text" in with_new_evidence.allowed_tools
+    assert "edit_files" in with_new_evidence.allowed_tools
 
 
 def test_context_projects_delivered_navigation_and_conditional_forecast(source_gateway):

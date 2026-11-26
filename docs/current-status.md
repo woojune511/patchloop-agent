@@ -45,6 +45,8 @@ unresolved and separate from the mini baseline.
 
 ## Evidence pointers
 
+- [Registered edit compatibility](history/2026-11-27-registered-edit-compatibility.md)
+  records the checkpoint and scripted test migration after tool consolidation.
 - [November index](history/2026-11/README.md): transition, baseline, review, selection
   and external-research records, including intermediate follow-ups.
 - [Feedback pair](history/2026-11-21-mini-feedback.md): local revision/recheck with

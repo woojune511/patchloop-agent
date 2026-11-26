@@ -68,7 +68,7 @@ def test_repair_check_finish_and_accounting(saved_packet, tmp_path):
             ("path", "old_text", "new_text", "hypothesis", "expected_behavior")}
     args.update(occurrence=1, causal_revision=None)
     client = continuation.ScriptedClient([
-        [call("replace_text", args, "mutate")],
+        [call("edit_files", args, "mutate")],
         [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
         [call("finish_task", {}, "finish")]])
     result = continuation.rehearse(branch, client)

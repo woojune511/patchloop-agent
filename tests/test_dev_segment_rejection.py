@@ -23,7 +23,7 @@ class RejectedEdits(MockDevAdapter):
     def next_turn(self, context, tools):
         turn = super().next_turn(context, tools)
         call = turn.tool_calls[0]
-        if call.name == "replace_text" and self.rejected < self.repeats:
+        if call.name == "edit_files" and self.rejected < self.repeats:
             self.rejected += 1
             turn.tool_calls = [call.model_copy(update={
                 "action_id": f"rejected-{self.rejected}-{i}",

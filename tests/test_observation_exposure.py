@@ -201,7 +201,7 @@ def test_restarted_gateway_replays_completed_effects(source, tmp_path):
     args.update(occurrence=1, causal_revision=None)
     client = ScriptedClient(
         [
-            [call("replace_text", args, "mutate")],
+            [call("edit_files", args, "mutate")],
             [call("run_check", {"check_id": "existing-unit-tests"}, "verify")],
             [
                 call(
@@ -231,7 +231,7 @@ def test_restarted_gateway_replays_completed_effects(source, tmp_path):
         for event in journal.events()[branch.inherited_events :]:
             p = event["payload"]
             if event["event_type"] != "action_started" or p["tool"] not in {
-                "replace_text",
+                "edit_files",
                 "run_check",
                 "run_probe",
             }:
@@ -240,13 +240,13 @@ def test_restarted_gateway_replays_completed_effects(source, tmp_path):
                 name=p["tool"],
                 action_id=p["action_id"],
                 arguments=p["arguments"],
-                turn_decision=p["turn_decision"],
+                turn_decision=p.get("turn_decision"),
             )
             assert gateway.execute(recorded).replayed
             replayed.append(p["tool"])
             with pytest.raises(ActionConflict):
                 gateway.execute(recorded.model_copy(update={"arguments": {}}))
-    assert replayed == ["replace_text", "run_check", "run_probe"]
+    assert replayed == ["edit_files", "run_check", "run_probe"]
     assert journal.path.read_bytes() == before
 
 
