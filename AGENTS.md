@@ -7,7 +7,6 @@ for the retained `dev`/`repair` commands.
 
 방어 로직은 확인된 실패 경로나 명시된 실행 계약을 근거로 추가하고,
 실제로 보호해야 할 범위에 맞춘다.
-LLM (Agent) Engineer로서 중요한 기술적 문제, 해결과정을 잘 기록해야 한다.
 
 ## Mission and current lane
 
@@ -66,8 +65,9 @@ its use.
 5. Live OpenAI development runs require an exact `dev-train` task, model,
    credential file, repeat count, and positive invocation-wide cap. Paid `repair`
    follows its [public repair contract](docs/operations.md#public-only-repair).
-6. Count cost immediately before dispatch, use zero SDK retries, and stop all
-   repetitions on count, transport, or billing uncertainty.
+6. Count actual input and reserve cost immediately before dispatch. Use zero SDK
+   retries. Stop remaining execution and repetitions on count, transport, billing,
+   or process/container cleanup uncertainty.
 7. Never pull/build an evaluator image automatically.
 8. Do not alter historical `reports/`, `experiments/`, `docs/archive/`, or closed
    `docs/history/` records. Add a separate follow-up when an interpretation changes.
@@ -95,9 +95,10 @@ its use.
    truncated or stale evidence from delivered evidence not reflected in subsequent
    actions. Delivery alone does not establish understanding or use.
 3. Modify `dev-head` directly; update contracts and docs in the same change.
-   Replace stale current status; keep only the active decision, unresolved problem,
-   and evidence links there. Record significant completed investigations once in
-   `docs/history/` with problem, evidence, hypothesis, change, result, and next question.
+   Keep current status concise and up to date with active decisions, the working
+   baseline, execution limits, unresolved problems, and evidence links.
+   Record significant completed investigations once in `docs/history/` with the
+   problem, evidence, hypothesis, change, result, and next question.
    Include why the problem was selected, what decision the result changed or
    preserved, and what remains unresolved within the investigated conditions.
    Do not append run narratives to current guidance; routine fixes need no new record.
