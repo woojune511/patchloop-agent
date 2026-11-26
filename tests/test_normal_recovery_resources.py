@@ -35,11 +35,11 @@ def test_read_preserves_a_full_edit_and_one_regression_revision():
 
 def test_original_only_failure_does_not_borrow_registered_recheck_discount():
     original = state(reproduction_case_count=1, unused_check_count=0)
-    value = route("replace_text", calls=2, selected=original, protect_failure=True)
+    value = route("edit_files", calls=2, selected=original, protect_failure=True)
     assert len(value.output_ceilings) == 5  # check, read, edit, check, finish
     assert value.seconds == 2 * 305 + 2 * 35 + 5 * 30
     no_checks = replace(original, check_count=0, remaining_check_count=0)
-    value = successor_resources(no_checks, "replace_text", calls=1, max_output_tokens=40000,
+    value = successor_resources(no_checks, "edit_files", calls=1, max_output_tokens=40000,
         check_seconds=(), remaining_check_seconds=(), probe_seconds=35, protect_failure=True)
     assert value.output_ceilings == (8192, 40000, 8192)
 
@@ -52,7 +52,7 @@ def test_paired_selected_tests_keep_both_execution_timeouts():
 
 def test_test_addition_preserves_pair_and_both_mutations_host_checks():
     original = state(reproduction_case_count=1, current_recheck_eligible=True)
-    value = route("replace_text", calls=4, selected=original, test_edit=True,
+    value = route("edit_files", calls=4, selected=original, test_edit=True,
                   optional_check_seconds=65)
     assert 40000 in value.output_ceilings
     assert value.seconds == 305 + 305 + 2 * 65 + 2 * 35 + 4 * 30
@@ -76,8 +76,8 @@ def test_low_time_closes_exploration_but_keeps_a_verified_completion_route():
     assert roomy.completion_cost["failure_recovery_reserved"]["read_file"]
     # Current response, check/finish successors and the unused protocol correction.
     limited = choose(gateway, seconds=450)
-    assert "replace_text" in limited.allowed_tools and "read_file" not in limited.allowed_tools
-    assert not limited.completion_cost["failure_recovery_reserved"]["replace_text"]
+    assert "edit_files" in limited.allowed_tools and "read_file" not in limited.allowed_tools
+    assert not limited.completion_cost["failure_recovery_reserved"]["edit_files"]
     blocked = choose(gateway, seconds=360)
     assert blocked.allowed_tools == {"stop_task"} and not blocked.completion_possible
     assert "time" in blocked.completion_cost["resource_rejections"].values()
@@ -88,13 +88,13 @@ def test_last_edit_does_not_reserve_an_impossible_extra_revision():
     gateway.accepted_mutations = 3
     selected = choose(gateway)
     assert not any(selected.completion_cost["failure_recovery_reserved"].values())
-    assert selected.completion_cost["successor_output_ceilings"]["replace_text"] == [8192, 8192]
+    assert selected.completion_cost["successor_output_ceilings"]["edit_files"] == [8192, 8192]
 
 
 def test_optional_inspection_cannot_starve_the_current_full_repair():
     gateway = Gateway()
     selected = choose(gateway, money="0.60")
-    assert selected.allowed_tools == {"replace_text", "edit_files", "stop_task"}
+    assert selected.allowed_tools == {"edit_files", "stop_task"}
     details = selected.completion_cost
     ledger = cost.DevCostLedger(Decimal("0.60"), cost.pricing_for_model(
         "gpt-5.4-mini-2026-03-17"))

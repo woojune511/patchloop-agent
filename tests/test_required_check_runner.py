@@ -143,7 +143,7 @@ def test_registry_counts_original_replay_and_all_checks_without_fake_response(au
     assert policy.minimum_completion_calls == model
     assert policy.minimum_completion_tool_actions == 5
     assert "finish_task" not in policy.allowed_tools
-    assert "replace_text" in policy.allowed_tools
+    assert "edit_files" in policy.allowed_tools
     assert gateway.public_task.visible_checks == [gateway.registered_checks[0]]
 
 
@@ -212,9 +212,9 @@ def test_required_check_cost_and_time_exact_fit_preserve_repair_and_correction(r
         gateway.registered_checks[1].timeout_seconds += 10
         assert (policy().completion_cost["future_time_reserve_seconds"]
                 == roomy.completion_cost["future_time_reserve_seconds"] + 10)
-    assert exact.allowed_tools == {"replace_text", "edit_files", "stop_task"}
+    assert exact.allowed_tools == {"edit_files", "stop_task"}
     assert short.allowed_tools == {"stop_task"}
-    assert short.completion_cost["resource_rejections"]["replace_text"] == resource
+    assert short.completion_cost["resource_rejections"]["edit_files"] == resource
 
 
 def test_review_links_supplemental_definition_without_claiming_requirement_coverage():

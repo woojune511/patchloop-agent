@@ -8,7 +8,7 @@ from test_dev_completion_cost import ledger_for_slots
 from test_dev_completion_resources import Gateway, counters
 from test_dev_probe_action_replay import restore
 from test_dev_segments import assert_submitted, configured, records
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_finish_reproduction_budget import snapshot
 from test_judgment_integration import diagnostic_probe
 from test_repair_path_diagnosis import PATH, TracedProbe
@@ -29,10 +29,7 @@ def observe(action="observe-first", function="parse_rows"):
 
 
 def edit():
-    call = mutation_call(None)
-    return RequestedTool(name="replace_text", action_id=call.action_id,
-                         arguments={k: v for k, v in call.arguments.items()
-                                    if k != "causal_revision"})
+    return file_edit_call()
 
 
 def prepare(gateway_factory):
@@ -100,7 +97,7 @@ def test_observation_shares_existing_reserve_and_leaves_completion(remaining, ex
     assert policy.minimum_completion_calls == direct.minimum_completion_calls == 3
     assert policy.completion_budget_calls == direct.completion_budget_calls
     assert ("observe_original" in policy.allowed_tools) == expected
-    assert "replace_text" in policy.allowed_tools
+    assert "edit_files" in policy.allowed_tools
     if remaining == 4:
         assert "read_file" not in policy.allowed_tools
     cost_policy = runner._tool_policy(
@@ -162,7 +159,7 @@ def test_rejected_first_edit_cannot_spend_observation_on_other_diagnostics(bound
                                  snapshot=state, **options)
     assert policy.minimum_completion_calls == policy.completion_budget_calls == 3
     assert policy.minimum_completion_tool_actions == 4
-    assert policy.allowed_tools == {"replace_text", "observe_original", "stop_task"}
+    assert policy.allowed_tools == {"edit_files", "observe_original", "stop_task"}
 
 
 @pytest.mark.parametrize("tools,comparison", [(6, False), (7, True)])

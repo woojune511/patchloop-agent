@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from patchloop.dev.context import SOURCE_OUTPUT_CHARS, source_lines, valid_observed_span
 from patchloop.errors import ContractError
 from patchloop.util import sha256_bytes
+
+
+def replacement_offsets(text: str, anchor: str, occurrence: int | Literal["all"]) -> list[int]:
+    positions = [match.start() for match in re.finditer(re.escape(anchor), text)]
+    if occurrence == "all":
+        return positions
+    return positions[occurrence - 1:occurrence]
 
 
 @dataclass(frozen=True)
@@ -17,6 +25,17 @@ class SourceReplacement:
     offset: int
     old_text: str
     new_text: str
+
+    @classmethod
+    def from_offsets(
+        cls, before: bytes, after: bytes, offsets: list[int] | tuple[int, ...],
+        old_text: str, new_text: str,
+    ) -> SourceReplacement:
+        start, end = offsets[0], offsets[-1] + len(old_text)
+        after_end = end + len(offsets) * (len(new_text) - len(old_text))
+        return cls(before, after, start,
+                   before.decode("utf-8").replace("\r\n", "\n")[start:end],
+                   after.decode("utf-8").replace("\r\n", "\n")[start:after_end])
 
     def observed_fragments(self, spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Map only previously observed unchanged lines; never search for similar text.

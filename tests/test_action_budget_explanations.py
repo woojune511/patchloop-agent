@@ -29,7 +29,7 @@ def test_probe_warns_about_last_edit_opportunity_and_actual_transition_names_cal
         )
 
     before = select(counts)
-    assert {"replace_text", "run_probe", "finish_task"} <= before.allowed_tools
+    assert {"edit_files", "run_probe", "finish_task"} <= before.allowed_tools
     forecast = before.action_budget
     assert forecast["total_calls_remaining"] == 4
     assert forecast["correction_calls_reserved"] == 1
@@ -42,7 +42,7 @@ def test_probe_warns_about_last_edit_opportunity_and_actual_transition_names_cal
     # Same evidence, plenty of money, actions and edits: one response is decisive.
     after = select(replace(counts, model_calls=counts.model_calls + 1,
                            tool_actions=counts.tool_actions + 1))
-    assert "replace_text" not in after.allowed_tools
+    assert "edit_files" not in after.allowed_tools
     assert "finish_task" in after.allowed_tools
     assert after.edit_availability["reason"] == "model_calls_insufficient_for_edit_completion"
     history = SimpleNamespace(events=lambda: [
@@ -54,7 +54,7 @@ def test_probe_warns_about_last_edit_opportunity_and_actual_transition_names_cal
     ])
     transition = runner._tool_policy_transition(history, after)
     assert transition["reason"] == after.edit_availability["reason"]
-    assert "replace_text" in transition["removed_tools"]
+    assert "edit_files" in transition["removed_tools"]
 
     # The state the model receives keeps the warning, including in thin mode.
     state = {"action_horizon": {"action_budget": forecast}}
@@ -155,5 +155,5 @@ def test_actual_edit_exclusion_identifies_the_limiting_resource(resource):
         completion_cost_policy=COMPLETION_RECOVERY_POLICY,
         remaining_seconds=1 if resource == "time" else 1000,
     )
-    assert "replace_text" not in selected.allowed_tools
+    assert "edit_files" not in selected.allowed_tools
     assert selected.edit_availability["reason"] == f"{resource}_insufficient_for_edit_completion"

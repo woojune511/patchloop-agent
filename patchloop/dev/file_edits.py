@@ -8,6 +8,7 @@ from patchloop.artifacts import ArtifactStore
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev import file_transaction as transaction
 from patchloop.dev.contracts import FileEditIntent
+from patchloop.dev.source_rebinding import SourceReplacement, replacement_offsets
 from patchloop.errors import ContractError, RecoveryError
 from patchloop.git_execution import GitExecutionUncertain
 from patchloop.repository import DiffSummary, WorkspaceManager
@@ -38,7 +39,9 @@ def schema():
                 "Apply one atomic transaction across up to 16 allowed files, or undo an "
                 "earlier accepted mutation by action ID. Set edits or undo_action_id, "
                 "and set the other to null. Each path appears once. For an existing file, "
-                "old_text is an exact observed anchor; occurrence is an integer or all. "
+                "old_text is an exact observed anchor. Set occurrence to an integer or all; "
+                "every selected match requires current observed source. The gateway generates "
+                "the patch and returns bounded post-image evidence. "
                 "For a new file, old_text is null, occurrence is 1, and new_text is its "
                 "complete content. Never overwrite an existing file with a create. "
                 "Undo requires the affected files still match that action's result; "
@@ -210,14 +213,36 @@ def result(gateway, intent, arguments, start, changes, *, deadline=None):
     if summary.patch_hash != start["mutation_expected_worktree_diff_hash"]:
         raise RecoveryError("file transaction differs from admitted candidate")
     evidence = []
+    rebound = []
+    exact_edit = intent.edits[0] if intent.edits and len(intent.edits) == 1 else None
     for change in changes:
         if change.after is not None:
-            before = (change.before or b"").decode("utf-8").splitlines()
-            after = change.after.decode("utf-8").splitlines()
-            focus = next((i + 1 for i, (old, new) in enumerate(zip(before, after, strict=False))
-                          if old != new), min(len(before), len(after)) + 1)
+            if (exact_edit is not None and exact_edit.old_text is not None
+                    and change.before is not None):
+                # The admitted call and CAS images also supply the coordinates on resume.
+                before_text, _ = gateway._source_text(change.before)
+                offsets = replacement_offsets(
+                    before_text, exact_edit.old_text, exact_edit.occurrence,
+                )
+                if not offsets:
+                    raise RecoveryError("file transaction lost its admitted replacement anchor")
+                replacement = SourceReplacement.from_offsets(
+                    change.before, change.after, offsets, exact_edit.old_text, exact_edit.new_text,
+                )
+                focus = before_text[:replacement.offset].count("\n") + 1
+                focus_count = replacement.new_text.count("\n") + 1
+                rebound = gateway._revalidated_spans(
+                    paths=[change.path], diff_hash=summary.patch_hash,
+                    replacement=replacement, deadline=deadline,
+                )
+            else:
+                before = (change.before or b"").decode("utf-8").splitlines()
+                after = change.after.decode("utf-8").splitlines()
+                focus = next((i + 1 for i, (old, new) in enumerate(zip(before, after, strict=False))
+                              if old != new), min(len(before), len(after)) + 1)
+                focus_count = 1
             span = gateway._mutation_postimage_evidence(
-                path=change.path, focus_start_line=focus, focus_line_count=1,
+                path=change.path, focus_start_line=focus, focus_line_count=focus_count,
                 diff_hash=summary.patch_hash, deadline=deadline)
             if span is not None:
                 evidence.append(span)
@@ -226,7 +251,7 @@ def result(gateway, intent, arguments, start, changes, *, deadline=None):
             "worktree_diff_hash": summary.patch_hash,
             "changed_files": [change.path for change in changes],
             "mutation_evidence": evidence[0] if evidence else None,
-            "revalidated_spans": evidence[1:],
+            "revalidated_spans": [*evidence[1:], *rebound],
             "file_transaction_hash": sha256_json(start["file_transaction"]),
             "mutation": {"hypothesis": intent.hypothesis,
                 "expected_behavior": intent.expected_behavior,

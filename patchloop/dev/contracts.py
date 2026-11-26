@@ -129,7 +129,7 @@ def dev_tool_surface_hash(
             "replacement_occurrence": "integer-or-all-observed-matches-v1",
             "reasoning_context_evidence": "provider-reported-mode-or-null-v1",
             "reads": sorted(DEV_READ_TOOLS),
-            "single_actions": sorted(DEV_SINGLE_ACTION_TOOLS),
+            "single_actions": sorted(DEV_SINGLE_ACTION_TOOLS - {"replace_text"}),
             "max_parallel_reads": 4,
             "mixed_batches": False,
             "unrestricted_shell": False,

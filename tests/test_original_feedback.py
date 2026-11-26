@@ -84,8 +84,9 @@ def test_identity_and_early_feedback_four_conditions(
                 )])
             turn = super().next_turn(context, tools)
             for call in turn.tool_calls:
-                if call.name == "replace_text":
-                    call.arguments["new_text"] = call.arguments["old_text"] + "\n# no repair\n"
+                if call.name == "edit_files":
+                    edit = call.arguments["edits"][0]
+                    edit["new_text"] = edit["old_text"] + "\n# no repair\n"
             return turn
 
     monkeypatch.setattr(runner, "DockerProbeSandbox", lambda: backend)

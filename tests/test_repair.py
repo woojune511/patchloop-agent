@@ -71,7 +71,12 @@ def test_public_cli_delivers_checked_patch_and_preserves_original(
     inputs = []
 
     def observed(self, context, tools):
-        inputs.append(json.loads(context))
+        state = json.loads(context)
+        inputs.append(state)
+        names = {tool["name"] for tool in tools}
+        assert "replace_text" not in names | set(state["available_tool_names"])
+        if "edit_files" in names:
+            assert state["completion_guidance"]["edit_availability"]["tool"] == "edit_files"
         for tool in tools:
             if tool["name"] == "finish_task":
                 assert "NOT_RUN" in tool["description"]
@@ -90,6 +95,7 @@ def test_public_cli_delivers_checked_patch_and_preserves_original(
     assert not (workspace / "untracked.txt").exists()
     assert "uncommitted source edit" not in (workspace / "mini_data_utils/csvlite.py").read_text()
     assert inputs and all(p["public_task"]["split"] == "repair" for p in inputs)
+    assert any("edit_files" in p["available_tool_names"] for p in inputs)
     assert "private_spec_hash" not in json.dumps(inputs)
     delivery = run["delivery"]
     receipt = json.loads(Path(delivery["public_verification"]["path"]).read_text())
@@ -121,7 +127,7 @@ def test_public_completion_crash_recovery_does_not_repeat_actions(
 
     def crash(self, event_type, payload):
         if (boundary == "mutation_before_receipt" and event_type == "action_finished"
-                and payload["result"]["tool"] == "replace_text"):
+                and payload["result"]["tool"] == "edit_files"):
             run_ids.append(self.run_id)
             raise Crash("simulated process interruption")
         event = append(self, event_type, payload)

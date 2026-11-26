@@ -69,9 +69,9 @@ def _wire_fixture(monkeypatch, tmp_path, *, incomplete_at=()):
 def _assert_source_prerequisite(state, tools):
     names = {tool["name"] for tool in tools}
     guidance = state["completion_guidance"]
-    assert "replace_text" not in names
+    assert "edit_files" not in names
     assert guidance["edit_availability"] == {
-        "tool": "replace_text", "status": "not_offered", "reason": "needs_current_source",
+        "tool": "edit_files", "status": "not_offered", "reason": "needs_current_source",
         "prerequisite": {
             "tools": sorted(names & {"read_file", "search_files"}),
             "scope": "current_allowed_editable_source",
@@ -124,13 +124,13 @@ def test_count_and_dispatch_keep_edit_card_through_small_repair_path(
         assert not any(item.get("type") == "reasoning" for item in inputs[2])
     after_read = states[1 + offset]
     assert after_read["completion_guidance"]["edit_availability"] == {
-        "tool": "replace_text", "status": "offered", "reason": None, "prerequisite": None,
+        "tool": "edit_files", "status": "offered", "reason": None, "prerequisite": None,
     }
-    assert "replace_text" in {tool["name"] for tool in dispatches[1 + offset]["tools"]}
+    assert "edit_files" in {tool["name"] for tool in dispatches[1 + offset]["tools"]}
     for state, payload in zip(states, dispatches, strict=True):
         card = state["completion_guidance"]["edit_availability"]
         assert (card["status"] == "offered") == (
-            "replace_text" in {tool["name"] for tool in payload["tools"]}
+            "edit_files" in {tool["name"] for tool in payload["tools"]}
         )
     assert states[-1]["completion_guidance"]["submission_ready"]
     assert states[-1]["visible_check_status"][0]["status"] == "PASS"
@@ -145,8 +145,8 @@ def test_count_and_dispatch_keep_edit_card_through_small_repair_path(
     journal, _ = records(request)
     actions = [event["payload"]["result"]["tool"] for event in journal.events()
                if event["event_type"] == "action_finished"]
-    assert actions.count("read_file") == actions.count("replace_text") == 1
-    assert actions[-3:] == ["replace_text", "run_check", "finish_task"]
+    assert actions.count("read_file") == actions.count("edit_files") == 1
+    assert actions[-3:] == ["edit_files", "run_check", "finish_task"]
     before = journal.path.read_bytes()
     dispatch_count = len(dispatches)
     assert runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))[
@@ -194,6 +194,6 @@ def test_closed_budget_or_scope_does_not_promise_a_read_unlock(limits, reason):
         "completion_guidance": runner._completion_guidance(snapshot, policy),
     }, "thin")
     assert state["completion_guidance"]["edit_availability"] == {
-        "tool": "replace_text", "status": "not_offered", "reason": reason,
+        "tool": "edit_files", "status": "not_offered", "reason": reason,
         "prerequisite": None,
     }

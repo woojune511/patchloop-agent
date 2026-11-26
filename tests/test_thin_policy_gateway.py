@@ -81,7 +81,7 @@ def test_default_serialization_and_schema_identities_remain_exact():
     )
     assert "memory_update" not in RequestedTool(name="read_file", action_id="x").model_dump()
     assert dev_tool_surface_hash() == (
-        "sha256:ba96122e880e6d6962fb5fc9bcba696dbe1c8fabf531c59dd032ebab2a555766"
+        "sha256:ceb15fb71bee17e415b01351db1ebbd2dc76399af079ac69c85469d3efb98056"
         if FROZEN_ARM is None else
         "sha256:57193859890419b79cb7f4927c37796d044bc4bf7159c51ddf17723849529e26"
     )

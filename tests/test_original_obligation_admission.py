@@ -101,7 +101,7 @@ def test_probe_dispatch_cannot_spend_acquired_case_recovery_funds():
         model=39, tools=SUCCESSOR_TOOLS, ledger=ledger,
     )
     assert acquired.protected_completion_possible
-    assert "replace_text" in acquired.allowed_tools
+    assert "edit_files" in acquired.allowed_tools
 
 
 @pytest.mark.parametrize("purpose", ["original_requirement", [1]])
@@ -132,7 +132,7 @@ def test_pending_phase_blocks_edits_and_bounds_parallel_investigation(actions, r
     gateway = Gateway(anchor=True)
     selected = policy(gateway, pending_snapshot(gateway, actions=actions))
     assert selected.workflow_gate == "needs_original_reproduction"
-    assert "replace_text" not in selected.allowed_tools
+    assert "edit_files" not in selected.allowed_tools
     assert not selected.mutation_completion_possible
     assert "read_file" in selected.allowed_tools
     assert selected.max_parallel_reads == remaining

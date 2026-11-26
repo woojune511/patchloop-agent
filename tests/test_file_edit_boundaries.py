@@ -100,7 +100,7 @@ def test_uncertain_file_transaction_stops_repetitions_with_admission_pending(tmp
         def _next_action(self, context, tools):
             turn = super()._next_action(context, tools)
             for index, call in enumerate(turn.tool_calls):
-                if call.name == "replace_text":
+                if call.name == "edit_files":
                     turn.tool_calls[index] = batch("uncertain-file-batch", [edit(
                         SOURCE, self.mutation.old_text, self.mutation.new_text)])
             return turn

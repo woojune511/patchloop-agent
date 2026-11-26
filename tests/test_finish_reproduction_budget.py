@@ -71,7 +71,7 @@ def test_current_verified_cases_need_no_replay_until_a_new_edit():
     assert "finish_task" in result.allowed_tools
     # An optional candidate invalidates every original result, including controls.
     assert result.optional_mutation_completion_tool_actions == 7  # edit, check, 4 replays, finish
-    assert "replace_text" not in result.allowed_tools
+    assert "edit_files" not in result.allowed_tools
 
 
 def test_protected_check_failure_path_includes_replays_invalidated_by_its_repair():
@@ -107,12 +107,12 @@ def test_current_original_refutation_exposes_repair_and_truthful_completion_stat
     state = snapshot(gateway, status="refuted", pending_count=0)
     result = policy(gateway, state, model=20, tools=20)
     assert "finish_task" not in result.allowed_tools
-    assert "replace_text" in result.allowed_tools
+    assert "edit_files" in result.allowed_tools
     assert result.minimum_completion_calls == 3  # edit, required check, finish request
     assert result.minimum_completion_tool_actions == 4  # plus the original replay
     guidance = runner._completion_guidance(state, result)
     assert guidance["stage"] == "needs_mutation"
-    assert guidance["next_action"] == {"tool": "replace_text"}
+    assert guidance["next_action"] == {"tool": "edit_files"}
     assert guidance["submission_ready"] is False
     assert result.workflow_gate == "needs_mutation"
 
@@ -187,7 +187,7 @@ def test_finish_dispatch_cannot_spend_its_advertised_replay_failure_recovery_fun
         cost_ledger=ledger, completion_cost_policy=COMPLETION_RESERVE_POLICY,
     )
     assert selected.protected_completion_possible
-    assert selected.allowed_tools == {"finish_task", "replace_text", "edit_files", "stop_task"}
+    assert selected.allowed_tools == {"finish_task", "edit_files", "stop_task"}
     reserve = selected.completion_cost["future_cost_reserve_nanos"]
     assert reserve >= 6 * ledger.future_call_reservation_nanos()
     admission = ledger.admit(60_000, future_cost_reserve_nanos=reserve)

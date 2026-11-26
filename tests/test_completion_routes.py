@@ -32,7 +32,7 @@ def routes(current, **changes):
 
 @pytest.mark.parametrize("tool,model,actions,seconds,roles", [
     ("read_file", 4, 5, 140, ["repair", "original_replay", "public_check", "finish"]),
-    ("replace_text", 3, 4, 110, ["original_replay", "public_check", "finish"]),
+    ("edit_files", 3, 4, 110, ["original_replay", "public_check", "finish"]),
     ("run_check", 4, 5, 155, ["repair", "original_replay", "public_check", "finish"]),
 ])
 def test_ordinary_paths_count_host_execution_without_fabricated_model_call(
@@ -81,7 +81,7 @@ def test_caller_read_keeps_a_separate_missing_edit_anchor():
 
 def test_future_original_failure_keeps_diagnosis_and_does_not_reuse_passed_check_credit():
     alternatives = ordinary_completion_routes(
-        state(current_recheck_eligible=True), "replace_text", max_output_tokens=40_000,
+        state(current_recheck_eligible=True), "edit_files", max_output_tokens=40_000,
         check_seconds=(15,), remaining_check_seconds=(15,), probe_seconds=35,
         protect_failure=True)
     required, original, diagnosed, public = alternatives
@@ -193,5 +193,5 @@ def test_optional_edit_adapter_uses_mutation_tools_before_claiming_future_recove
         snapshot=current, cost_ledger=ledger, repair_recheck=True,
         completion_cost_policy="completion-recovery-v1", desired_output_ceiling=40_000,
         remaining_seconds=2000, _preview_inspection=False)
-    assert "replace_text" in actual.allowed_tools
-    assert not actual.completion_cost["failure_recovery_reserved"]["replace_text"]
+    assert "edit_files" in actual.allowed_tools
+    assert not actual.completion_cost["failure_recovery_reserved"]["edit_files"]

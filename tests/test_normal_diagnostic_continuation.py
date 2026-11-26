@@ -67,15 +67,17 @@ def original_probe(task, failure_mode="wording"):
 class ReviseAfterCurrentFailure:
     def __init__(self, task, failure_mode):
         repair = edit()
+        repair_edit = repair.arguments["edits"][0]
         for field in ("old_text", "new_text"):
-            repair.arguments[field] = repair.arguments[field].replace(
+            repair_edit[field] = repair_edit[field].replace(
                 "import csv", "import csv\n" + MARKER, 1,
             )
         self.steps = iter([
             read_calls()[1], original_probe(task, failure_mode),
-            RequestedTool(name="replace_text", action_id="wording-only-candidate", arguments={
-                "path": PATH, "old_text": "import csv", "new_text": "import csv\n" + MARKER,
-                "occurrence": 1,
+            RequestedTool(name="edit_files", action_id="wording-only-candidate", arguments={
+                "edits": [{"path": PATH, "old_text": "import csv",
+                           "new_text": "import csv\n" + MARKER, "occurrence": 1}],
+                "undo_action_id": None,
                 "hypothesis": "This fixture candidate changes wording but preserves F0010.",
                 "expected_behavior": "The same captured code must remain a public failure.",
             }),

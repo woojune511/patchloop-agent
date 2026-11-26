@@ -35,9 +35,9 @@ def policy(*, calls=5, tools=8, money="20", seconds=2000, requested="candidate",
 
 def test_probe_before_last_edit_window_is_closed_but_edit_and_finish_stay_available():
     before = policy(calls=5)
-    assert {"run_probe", "read_file", "replace_text", "finish_task"} <= before.allowed_tools
+    assert {"run_probe", "read_file", "edit_files", "finish_task"} <= before.allowed_tools
     after_probe = policy(calls=4, tools=7)
-    assert after_probe.allowed_tools == {"replace_text", "edit_files", "finish_task", "stop_task"}
+    assert after_probe.allowed_tools == {"edit_files", "finish_task", "stop_task"}
     assert after_probe.mutation_completion_possible
     assert after_probe.workflow_gate == "ready_to_submit"
     assert after_probe.minimum_completion_calls == 1  # No invented mandatory task failure.
@@ -68,7 +68,7 @@ def test_same_revision_path_has_exact_physical_cost_and_time_boundaries(boundary
         options["calls"] = 4
     short = policy(**options)
     assert "run_probe" not in short.allowed_tools
-    assert {"replace_text", "finish_task", "stop_task"} <= short.allowed_tools
+    assert {"edit_files", "finish_task", "stop_task"} <= short.allowed_tools
 
 
 def test_caller_read_does_not_spend_the_still_missing_source_anchor():
@@ -94,7 +94,7 @@ def test_preview_and_reconstruction_keep_the_same_nonrenewing_reservation():
     restored = policy(preview=True)
     assert asdict(first) == asdict(restored)
     assert "run_probe" in first.tools_closing_after_this_turn
-    assert "replace_text" not in first.tools_closing_after_this_turn
+    assert "edit_files" not in first.tools_closing_after_this_turn
     # Rejected/no-op edits leave the measured diff unchanged: the reserve stays.
     assert "requested_revision" in policy(calls=4).completion_cost
     # A genuinely changed diff does not inherit evidence that its tests failed.

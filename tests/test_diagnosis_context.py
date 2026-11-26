@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from test_dev_runner import _crash_journal_once, _SimulatedCrash
 from test_dev_segments import assert_submitted, configured, records
-from test_dev_tools import mutation_call, read_calls
+from test_dev_tools import file_edit_call, read_calls
 from test_diagnosis_request import focused
 from test_judgment_integration import diagnostic_probe
 from test_repair_path_diagnosis import TracedProbe
@@ -55,12 +55,12 @@ def test_provider_focus_roundtrip_has_no_synthetic_annotations(agent_policy):
 
 def stage_run(monkeypatch, tmp_path, smoke_package, failure):
     backend = TracedProbe(status="passed")
-    wrong = mutation_call(None, action_id="wrong-repair")
-    wrong.arguments["new_text"] = wrong.arguments["old_text"].replace(
+    wrong = file_edit_call(action_id="wrong-repair")
+    wrong.arguments["edits"][0]["new_text"] = wrong.arguments["edits"][0]["old_text"].replace(
         "    rows: list[list[str]] = []", "    if text == '__unreached__':\n"
         "        return []\n    rows: list[list[str]] = []")
-    fixed = mutation_call(None, action_id="diagnosed-repair", alternative=True)
-    fixed.arguments["old_text"] = wrong.arguments["new_text"]
+    fixed = file_edit_call(action_id="diagnosed-repair")
+    fixed.arguments["edits"][0]["old_text"] = wrong.arguments["edits"][0]["new_text"]
     fixed.arguments["repair_prediction"] = {
         "kind": "source", "target": -1, "event": "original_failure_absent"}
     correction_step = []

@@ -13,11 +13,12 @@ A matched prediction tests a premise, not a repair. Unknown is never absence.
 Reuse the completed observation and delivered current source before another read. When
 inspection_focus reports no new covered lines, reassess the remaining question; a repeated
 read may still be useful for a missing anchor or a specific unresolved decision.
-For a supported edit, replace_text starts with path, old_text, new_text, occurrence,
-hypothesis and expected_behavior. Copy an exact current source anchor. Explain the revised
-mechanism in hypothesis using the actual original-call observations and counterevidence.
-Use edit_files for one atomic batch, new files (old_text null), or undo_action_id.
-An undo requires unchanged affected files and spends one edit slot; checks become stale.
+Use edit_files for a single edit or an atomic batch. Each item has path, old_text,
+new_text and occurrence. Copy an exact current anchor for an existing file or use
+old_text null for a new file. State hypothesis and expected_behavior for the batch.
+Explain the revised mechanism using original-call observations and counterevidence.
+Undo by undo_action_id requires unchanged affected files and spends one edit slot.
+Checks become stale.
 After a refuted repair's diagnosis, repair_prediction selects one changed observable
 or a bounded test addition. The host binds the counterevidence. A test addition leaves
 the source repair unresolved; use the frozen run_tests comparison when pending.
@@ -120,7 +121,7 @@ def correction(code, issue, failure=None):
             "No executable action was returned. An offered source prerequisite in "
             "edit_availability can be satisfied with its read/search tools on allowed "
             "editable source; availability is then reevaluated. Choose an offered action: "
-            "read_file/search_files, replace_text "
+            "read_file/search_files, edit_files "
             "with repair_prediction after diagnosis, the frozen run_tests when pending, "
             "observe_original if offered, or stop_task. Do not reconstruct plans or notes. "
             "The same remaining budget applies."

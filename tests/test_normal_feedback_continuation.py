@@ -47,9 +47,10 @@ class RepairThenStop:
     def __init__(self):
         self.steps = iter([
             read_calls()[1], edit(), _check("existing-unit-tests", "first-public-failure"),
-            RequestedTool(name="replace_text", action_id="repair-current-failure", arguments={
-                "path": PATH, "old_text": "import csv", "new_text": UPDATED_LINE,
-                "occurrence": 1, "hypothesis": "Test current public feedback on a new diff.",
+            RequestedTool(name="edit_files", action_id="repair-current-failure", arguments={
+                "edits": [{"path": PATH, "old_text": "import csv", "new_text": UPDATED_LINE,
+                           "occurrence": 1}],
+                "undo_action_id": None, "hypothesis": "Test current public feedback on a new diff.",
                 "expected_behavior": "The mock registered check observes this candidate.",
             }),
             RequestedTool(name="stop_task", action_id="stop-with-current-failure", arguments={

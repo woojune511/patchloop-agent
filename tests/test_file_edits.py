@@ -352,7 +352,7 @@ def test_mock_file_batch_delivers_new_helper_to_isolated_evaluation(tmp_path, mo
         def _next_action(self, context, tools):
             turn = super()._next_action(context, tools)
             for index, call in enumerate(turn.tool_calls):
-                if call.name != "replace_text":
+                if call.name != "edit_files":
                     continue
                 assert "edit_files" in {tool["name"] for tool in tools}
                 turn.tool_calls[index] = batch("mock-file-batch", [

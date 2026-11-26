@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-11-21. Source owns behavior; historical reports are evidence, not a queue.
+Updated: 2026-11-27. Source owns behavior; historical reports are evidence, not a queue.
 
 ## Active decision
 
@@ -12,7 +12,8 @@ the loop. Older PatchLoop solving policies are not automatically carried over.
 Entry point: `python -m diagnostics.mini_swe --request <request.json>`.
 For new work, read the [mini contract](../.agent/mini-swe.md) and linked source/tests.
 The [registered-tool guide](../.agent/guide.md) applies to retained `dev`/`repair`
-commands. Repository contributor guidance is separate from solver prompts.
+commands. New registered-tool turns offer `edit_files` for mutations, and prior
+`replace_text` receipts retain their recovery path.
 
 ## Working baseline
 

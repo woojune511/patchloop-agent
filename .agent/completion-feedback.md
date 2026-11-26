@@ -12,7 +12,7 @@ Delivery labels remain evidence labels, separate from unchanged evaluator accept
 The new option is locally validated, without live comparative improvement evidence.
 
 `completion_guidance.edit_availability` is a compact capability fact computed from
-the final admitted tools. It records whether `replace_text` is offered and, when
+the final admitted tools. It records whether `edit_files` is offered and, when
 absent, distinguishes mutation exhaustion, invalid workspace scope, workflow or
 completion-budget constraints, and missing current editable source. Only a source
 gap with an offered read/search tool includes that acquisition prerequisite. A

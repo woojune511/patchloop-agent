@@ -173,7 +173,7 @@ def test_blocked_diagnostics_keep_edit_and_finish_without_extra_reserves():
         gateway, counters(model=3, tools=3), DevLimits(), snapshot=state,
         repair_recheck=False, _preview_inspection=False,
     ) for state in (clean, blocked)]
-    assert {"replace_text", "finish_task"} <= policies[1].allowed_tools
+    assert {"edit_files", "finish_task"} <= policies[1].allowed_tools
     for field in ("minimum_completion_calls", "minimum_completion_tool_actions",
                   "completion_budget_calls", "completion_budget_tool_actions",
                   "optional_mutation_completion_calls",

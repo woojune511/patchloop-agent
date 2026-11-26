@@ -39,7 +39,7 @@ def test_acquired_failure_probe_releases_future_failure_reserve_like_reading():
     # The saved seq114 inputs left USD3.861695. The protected general probe
     # cost USD3.866520; the mandatory route plus prospective replay fits.
     result = policy()
-    assert {"read_file", "run_probe", "replace_text"} <= result.allowed_tools
+    assert {"read_file", "run_probe", "edit_files"} <= result.allowed_tools
     assert "finish_task" not in result.allowed_tools
     cost = result.completion_cost
     route = cost["completion_routes"]["run_probe"]

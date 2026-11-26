@@ -4,7 +4,7 @@ import copy
 import json
 
 import pytest
-from test_dev_tools import mutation_call
+from test_dev_tools import file_edit_call, mutation_call
 from test_repair_path_diagnosis import PATH, diagnosis, setup, state
 
 from patchloop.dev import diagnosis_request, probe_cases
@@ -412,12 +412,13 @@ def test_scripted_diagnosis_repair_reaches_isolated_mock_evaluation(
     from patchloop.dev.state import DevJournal
 
     backend = TracedProbe(status="passed")
-    wrong = mutation_call(None, action_id="wrong-repair")
-    wrong.arguments["new_text"] = wrong.arguments["old_text"].replace(
+    wrong = file_edit_call(action_id="wrong-repair")
+    wrong_edit = wrong.arguments["edits"][0]
+    wrong_edit["new_text"] = wrong_edit["old_text"].replace(
         "    rows: list[list[str]] = []", "    if text == '__unreached__':\n"
         "        return []\n    rows: list[list[str]] = []")
-    fixed = mutation_call(None, action_id="diagnosed-repair", alternative=True)
-    fixed.arguments["old_text"] = wrong.arguments["new_text"]
+    fixed = file_edit_call(action_id="diagnosed-repair")
+    fixed.arguments["edits"][0]["old_text"] = wrong_edit["new_text"]
     fixed.arguments["repair_prediction"] = {
         "kind": "source", "target": -1, "event": "original_failure_absent"}
     selected = focused()

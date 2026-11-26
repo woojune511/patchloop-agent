@@ -71,7 +71,7 @@ def test_parallel_generation_requires_current_read_batch_capacity():
     assert runner._parallel_tool_calls(current)
     assert not runner._parallel_tool_calls(replace(current, max_parallel_reads=1))
     assert not runner._parallel_tool_calls(replace(
-        current, allowed_tools=frozenset({"replace_text", "stop_task"})))
+        current, allowed_tools=frozenset({"edit_files", "stop_task"})))
     assert not runner._parallel_tool_calls(policy(gateway, pending_snapshot(gateway, actions=6)))
 
 
@@ -85,18 +85,21 @@ class DoubleEditThenCorrect(MockDevAdapter):
             packet = correction["rejected_drafts"]
             assert packet["execution_status"] == "not_executed"
             assert len(packet["drafts"]) == 2
-            assert packet["drafts"][1]["arguments"]["new_text"] == "unexecuted test proposal"
+            rejected_edit = packet["drafts"][1]["arguments"]["edits"][0]
+            assert rejected_edit["new_text"] == "unexecuted test proposal"
             return DevModelTurn(tool_calls=[RequestedTool(
-                name="replace_text", action_id="corrected-single-edit",
+                name="edit_files", action_id="corrected-single-edit",
                 arguments=copy.deepcopy(packet["drafts"][0]["arguments"]),
                 preserve_annotation_presence=True,
             )])
         turn = super().next_turn(context, tools)
-        if turn.tool_calls[0].name == "replace_text":
+        if turn.tool_calls[0].name == "edit_files":
             first = turn.tool_calls[0].model_copy(update={"action_id": "rejected-source"})
             second = first.model_copy(update={"action_id": "rejected-test", "arguments": {
-                **first.arguments, "path": "tests/test_parser.py",
-                "old_text": "unobserved test anchor", "new_text": "unexecuted test proposal",
+                **first.arguments, "edits": [{
+                    "path": "tests/test_parser.py", "old_text": "unobserved test anchor",
+                    "new_text": "unexecuted test proposal", "occurrence": 1,
+                }],
             }})
             return DevModelTurn(tool_calls=[first, second])
         return turn
@@ -128,7 +131,7 @@ def test_rejected_bodies_survive_encrypted_rollover_and_resume(tmp_path, monkeyp
                   if e["event_type"] == "context_segment_started"]
     assert any("encrypted_item_bytes" in row["reason"] for row in boundaries)
     edits = [e["payload"] for e in journal.events()
-             if e["event_type"] == "action_started" and e["payload"]["tool"] == "replace_text"]
+             if e["event_type"] == "action_started" and e["payload"]["tool"] == "edit_files"]
     assert [edit["action_id"] for edit in edits] == ["corrected-single-edit"]
     assert packet["drafts"][0]["arguments"] == edits[0]["arguments"]
     assert packet["drafts"][0]["input_hash"] == edits[0]["input_hash"]

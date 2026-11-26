@@ -121,6 +121,17 @@ def mutation_call(gateway, *, action_id: str = "mutation-1", alternative: bool =
     )
 
 
+def file_edit_call(*, action_id="mutation-1"):
+    replacement = mutation_call(None).arguments
+    return RequestedTool(name="edit_files", action_id=action_id, arguments={
+        "edits": [{field: replacement[field]
+                   for field in ("path", "old_text", "new_text", "occurrence")}],
+        "undo_action_id": None,
+        "hypothesis": replacement["hypothesis"],
+        "expected_behavior": replacement["expected_behavior"],
+    })
+
+
 def test_mutation_tool_contract_is_one_exact_gateway_generated_replacement() -> None:
     schemas = dev_tool_schemas(
         finish_enabled=False,

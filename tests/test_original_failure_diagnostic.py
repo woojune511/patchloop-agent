@@ -46,7 +46,7 @@ def test_one_diagnostic_fits_minimum_repair_replay_checks_and_finish(tool_slots,
     assert selected.minimum_completion_calls == 3
     assert selected.minimum_completion_tool_actions == 4
     assert not selected.protected_completion_possible
-    assert {"read_file", "search_files", "replace_text"} <= selected.allowed_tools
+    assert {"read_file", "search_files", "edit_files"} <= selected.allowed_tools
     # A diagnostic probe may introduce another case, whose next-diff replay also needs a slot.
     assert ("run_probe" in selected.allowed_tools) == probe_allowed
     assert not {"run_tests", "run_check", "finish_task"} & selected.allowed_tools

@@ -12,7 +12,7 @@ from patchloop.errors import ContractError
 DEV_SYSTEM_PROMPT = """You are PatchLoop dev-head, a constrained coding agent.
 Investigate the public task, edit, check behavior, and submit.
 Request 1-4 read_file/search_files calls or one other supplied tool; never mix.
-replace_text, edit_files, stop_task and observe_original omit decision/plan/memory annotations.
+edit_files, stop_task and observe_original omit decision/plan/memory annotations.
 Other tools carry public turn_decision matching their family.
 At needs_path_diagnosis, omit annotations; choose offered source exploration or run_probe.
 Parallel inspections may differ in basis/evidence_goal. evidence_goal names the
@@ -264,16 +264,18 @@ class MockDevAdapter:
             return DevModelTurn(
                 tool_calls=[
                     RequestedTool(
-                        name="replace_text",
+                        name="edit_files",
                         action_id="mock-apply-mutation",
                         arguments={
-                            "path": self.mutation.path,
-                            "old_text": self.mutation.old_text,
-                            "new_text": self.mutation.new_text,
-                            "occurrence": 1,
+                            "edits": [{
+                                "path": self.mutation.path,
+                                "old_text": self.mutation.old_text,
+                                "new_text": self.mutation.new_text,
+                                "occurrence": 1,
+                            }],
+                            "undo_action_id": None,
                             "hypothesis": self.mutation.hypothesis,
                             "expected_behavior": self.mutation.expected_behavior,
-                            "causal_revision": None,
                         },
                         turn_decision=PublicTurnDecision(
                             mode="mutate",

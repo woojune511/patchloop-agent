@@ -79,7 +79,7 @@ def scripted(monkeypatch, *, abstain=False, broken_probe=False, invalid_sample=F
             # This scripted editor chooses the physical-splitting repair only on its prediction.
             rows = json.loads(card["observation"]["stdout"])
             assert rows == [["h", "v"], ["first"], ['second"', "x"]]
-            assert turn.tool_calls[0].name == "replace_text"
+            assert turn.tool_calls[0].name == "edit_files"
         return turn
 
     monkeypatch.setattr(MockDevAdapter, "next_turn", next_turn)

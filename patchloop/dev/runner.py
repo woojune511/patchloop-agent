@@ -663,7 +663,7 @@ def _edit_availability(
 ) -> dict[str, Any]:
     """Describe edit capability from final admission without granting a new action."""
     prerequisite = None
-    if "replace_text" in allowed:
+    if "edit_files" in allowed:
         reason = None
     elif remaining_mutations <= 0:
         reason = "mutation_limit_reached"
@@ -687,8 +687,8 @@ def _edit_availability(
     else:
         reason = "current_state_or_budget"
     return {
-        "tool": "replace_text",
-        "status": "offered" if "replace_text" in allowed else "not_offered",
+        "tool": "edit_files",
+        "status": "offered" if "edit_files" in allowed else "not_offered",
         "reason": reason,
         "prerequisite": prerequisite,
     }
@@ -835,11 +835,11 @@ def _completion_guidance(
                 "A current comparable mismatch returns to repair; unknown remains unverified."
             )
     elif needs_mutation:
-        if "replace_text" in allowed:
+        if "edit_files" in allowed:
             stage = "needs_mutation"
-            next_action = {"tool": "replace_text"}
+            next_action = {"tool": "edit_files"}
             message = (
-                "The current candidate needs a repair. Use replace_text for a supported edit; "
+                "The current candidate needs a repair. Use edit_files for a supported edit; "
                 "available anchor evidence does not establish a correct solution. "
                 "Submission waits for a scoped patch and its required visible checks."
             )
@@ -859,7 +859,7 @@ def _completion_guidance(
                 stage = "needs_source_evidence"
                 next_action = {"tool": inspection}
                 message = (
-                    "replace_text is temporarily unavailable: current editable source evidence "
+                    "edit_files is temporarily unavailable: current editable source evidence "
                     f"is missing. Use {inspection} on an allowed source file. After evidence is "
                     "delivered, edit availability is reevaluated with remaining budgets. "
                     "Submission waits for a scoped patch and its required visible checks."
@@ -1313,7 +1313,7 @@ def _tool_policy(
                     and remaining_tool_actions - 1 >= budget.protected_tool_actions):
                 allowed.add(history_search.TOOL)
         if mutation_allowed:
-            allowed.update(MUTATION_TOOLS)
+            allowed.add("edit_files")
         if (first_available and remaining_model_calls - 1 >= budget.minimum
                 and remaining_tool_actions - 1 >= budget.minimum_tool_actions):
             allowed.add("observe_original")
@@ -1607,7 +1607,7 @@ def _tool_policy(
                     money = max(sum(cost_ledger.future_call_reservation_nanos(output_ceiling=n)
                                     for n in ceilings) for ceilings in outputs) + correction_reserve
                     output = (correction_ceiling if correction_pending else desired_output_ceiling
-                              if requires_mutation and "replace_text" in allowed
+                              if requires_mutation and "edit_files" in allowed
                               else finalization_floor)
                     current = cost_ledger.future_call_reservation_nanos(output_ceiling=output)
                     physical = (
@@ -1663,7 +1663,7 @@ def _tool_policy(
         if not completion_possible:
             allowed = {"stop_task"}
         inspection_allowed = "read_file" in allowed
-        mutation_allowed = "replace_text" in allowed
+        mutation_allowed = "edit_files" in allowed
         repair_test_edit_enabled &= mutation_allowed
         mutation_protected_completion_possible &= mutation_allowed
         if "run_check" not in allowed:
@@ -1751,8 +1751,8 @@ def _tool_policy(
         if remaining_tool_actions < mutation_budget.minimum_tool_actions else
         "cost_insufficient_for_edit_completion"
         if remaining_model_calls < mutation_budget.minimum else
-        (f"{resource_rejections['replace_text']}_insufficient_for_edit_completion"
-         if "replace_text" in resource_rejections else None)
+        (f"{resource_rejections['edit_files']}_insufficient_for_edit_completion"
+         if "edit_files" in resource_rejections else None)
     )
     policy = _ToolPolicy(
         edit_availability=_edit_availability(
@@ -1957,7 +1957,7 @@ def _tool_policy(
                 } for tool, route in routes.items()},
                 "route_policy": "shared-completion-paths-v1",
                 "current_minimum_output_ceiling": (correction_ceiling if correction_pending
-                    else desired_output_ceiling if requires_mutation and "replace_text" in allowed
+                    else desired_output_ceiling if requires_mutation and "edit_files" in allowed
                     else finalization_floor if allowed - {"stop_task"}
                     else MINIMUM_OUTPUT_CEILING),
                 "recovery_scope": "Selected routes share response, tool, output and execution "
@@ -2355,7 +2355,7 @@ def _tool_policy_transition(
         to_state = "execution_only"
     removed = previous - current
     edit_reason = (policy.edit_availability or {}).get("reason")
-    if ("replace_text" in removed and edit_reason
+    if ("edit_files" in removed and edit_reason
             and "insufficient_for_edit_completion" in edit_reason):
         reason = edit_reason
     return {
@@ -2399,9 +2399,9 @@ def _protocol_correction(
             )
         if policy.exploration_state == "last_opportunity":
             actions.append("The remaining completion budget allows one inspection turn.")
-    if "replace_text" in allowed:
+    if "edit_files" in allowed:
         actions.append(
-            "Use replace_text for an evidence-backed edit; a failed proposal may be "
+            "Use edit_files for an evidence-backed edit; a failed proposal may be "
             "revised or abandoned because its rollback baseline remains current."
         )
     if "run_check" in allowed:
@@ -2452,7 +2452,7 @@ def _protocol_correction(
             code, issue, result["tool_contract_failure"])
         result["message"] = result["diagnosis_correction"]["message"]
     elif policy.workflow_gate == "needs_mutation" and (
-            {"replace_text", "edit_files", "observe_original"} & allowed):
+            {"edit_files", "observe_original"} & allowed):
         result["repair_correction"] = repair_context.correction(
             code, issue, result["tool_contract_failure"])
         result["message"] = result["repair_correction"]["message"]
@@ -2748,7 +2748,7 @@ def _requested_tool_from_openai(call: Any, *, agent_policy: str = "current",
                                 path_diagnosis_pending: bool = False,
                                 repair_test_comparison_pending: bool = False) -> RequestedTool:
     arguments = dict(call.arguments)
-    small = call.name in {"replace_text", "edit_files", "stop_task", "observe_original",
+    small = call.name in MUTATION_TOOLS | {"stop_task", "observe_original",
                           hypothesis_pair.TOOL}
     if small:
         annotations = {key: arguments.pop(key) for key in ("turn_decision", "memory_update")
@@ -3004,7 +3004,7 @@ def _model_error_issue(
 
 def _provider_tool_arguments(call: RequestedTool) -> dict[str, Any]:
     arguments = dict(call.arguments)
-    if call.name in {"replace_text", "edit_files", "stop_task", "observe_original",
+    if call.name in MUTATION_TOOLS | {"stop_task", "observe_original",
                      hypothesis_pair.TOOL}:
         return _provider_rejected_call_arguments(call)
     if call.preserve_annotation_presence and not (
@@ -3755,7 +3755,7 @@ def _attempt_card(result: DevToolResult, gateway: DevToolGateway) -> dict[str, A
         elif result.tool in MUTATION_TOOLS:
             next_question = (
                 "Use the typed failure and preserved replacement to make a viable "
-                "replace_text call, or stop."
+                "edit call, or stop."
             )
         else:
             next_question = "What available public action resolves this failure?"

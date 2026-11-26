@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from dataclasses import replace as with_fields
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from patchloop.contracts import TaskEnvironment
 from patchloop.deadline import ExecutionDeadline, ExecutionDeadlineExceeded
 from patchloop.dev.contracts import DevModelTurn, DevRunRequest, PublicTurnDecision, RequestedTool
 from patchloop.dev.conversation import reconstruct_state
-from patchloop.dev.model import MOCK_MUTATIONS
+from patchloop.dev.model import MOCK_MUTATIONS, MockDevAdapter
 from patchloop.dev.state import DevJournal
 from patchloop.dev.tools import DevToolGateway
 from patchloop.errors import ResumeContractMismatch
@@ -101,9 +102,28 @@ def test_run_resume_mutation_crash_has_one_admission_and_one_write(
 
     monkeypatch.setattr(DevJournal, "append", intercept_append)
     monkeypatch.setattr(WorkspaceManager, "atomic_replace_source", staticmethod(intercept_replace))
+    class LegacyMock(MockDevAdapter):
+        def _next_action(self, context, tools):
+            if any(tool["name"] == "replace_text" for tool in tools):
+                return DevModelTurn(tool_calls=[_mutation()])
+            return super()._next_action(context, tools)
+
+    current_policy = runner._tool_policy
+
+    def legacy_policy(*args, **kwargs):
+        policy = current_policy(*args, **kwargs)
+        if "edit_files" not in policy.allowed_tools:
+            return policy
+        return with_fields(policy, allowed_tools=policy.allowed_tools | {"replace_text"})
+
     request = _request(tmp_path)
-    with pytest.raises(SimulatedCrash):
-        runner.run_dev(request)
+    # Record a legacy decision and crash at the chosen dispatch boundary. Resume
+    # must use the saved decision and its turn policy, then offer only edit_files.
+    with monkeypatch.context() as legacy:
+        legacy.setattr(runner, "MockDevAdapter", LegacyMock)
+        legacy.setattr(runner, "_tool_policy", legacy_policy)
+        with pytest.raises(SimulatedCrash):
+            runner.run_dev(request)
     run_id = next((tmp_path / "runs").glob("*.jsonl")).stem
     result = runner.run_dev(request.model_copy(update={"resume_run_id": run_id}))["runs"][0]
     assert result["terminal"] == "EVALUATOR_PASS"
@@ -114,6 +134,11 @@ def test_run_resume_mutation_crash_has_one_admission_and_one_write(
                   and r["payload"].get("tool") == "replace_text"]
     assert len(admissions) == 1
     assert admissions[0]["payload"]["mutation_expected_worktree_diff_hash"].startswith("sha256:")
+    later_turns = [row["payload"] for row in rows
+                   if row["event_type"] == "turn_started"
+                   and row["sequence"] > admissions[0]["sequence"]]
+    assert later_turns and all("replace_text" not in row["available_tool_names"]
+                              for row in later_turns)
 
 
 def test_pending_candidate_rejects_drift_in_another_modified_file(

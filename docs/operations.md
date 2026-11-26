@@ -150,9 +150,10 @@ Explicit approved limits remain authoritative; historical three/four-edit runs a
 unchanged. `--max-accepted-mutations` configures dev's new limit. `occurrence="all"`
 changes all exact observed matches in one existing file as one edit, preserving scope
 and test checks. Fresh reads paginate at 24,000 characters via `next_start_line`,
-without a separate 400-line cap. `edit_files` can create allowed files, change up
-to 16 paths or undo an accepted action. Each batch/undo spends one edit, without
-refund. Task constraints and exact recovery remain; see the
+without a separate 400-line cap. New dev/repair turns use `edit_files` for exact
+single-file edits, up to 16 edits or creations in one batch, and receipt undo.
+Resume of a recorded run requires the runtime hash stored in its envelope.
+Each batch or undo spends one edit. See the
 [file lifecycle contract](../.agent/file-transactions.md).
 
 `action_horizon.action_budget` separates ordinary/correction response slots and

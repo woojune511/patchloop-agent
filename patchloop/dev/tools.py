@@ -69,7 +69,7 @@ from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.dev.path_policy import mutation_path_allowed
 from patchloop.dev.required_checks import RequiredPublicCheck, bind_checks, public_context
 from patchloop.dev.source_glob import matches_source_glob
-from patchloop.dev.source_rebinding import SourceReplacement
+from patchloop.dev.source_rebinding import SourceReplacement, replacement_offsets
 from patchloop.dev.state import DevJournal
 from patchloop.dev.test_selection import (
     MAX_TARGET_CHARS,
@@ -150,15 +150,9 @@ class _ValidatedReplacement:
     anchor_offsets: tuple[int, ...] = ()
 
     def source_replacement(self) -> SourceReplacement:
-        before = self.before_bytes.decode("utf-8").replace("\r\n", "\n")
-        after = self.after_bytes.decode("utf-8").replace("\r\n", "\n")
-        end = self.anchor_offsets[-1] + len(self.intent.old_text)
-        after_end = end + len(self.anchor_offsets) * (
-            len(self.intent.new_text) - len(self.intent.old_text)
-        )
-        return SourceReplacement(
-            self.before_bytes, self.after_bytes, self.anchor_offset,
-            before[self.anchor_offset:end], after[self.anchor_offset:after_end],
+        return SourceReplacement.from_offsets(
+            self.before_bytes, self.after_bytes, self.anchor_offsets,
+            self.intent.old_text, self.intent.new_text,
         )
 
 
@@ -2848,8 +2842,8 @@ class DevToolGateway:
         offered = allowed_tools or frozenset()
         if currency == "current":
             guidance = ["This check failed on the current diff."]
-            if "replace_text" in offered:
-                guidance.append("Use replace_text for a repair supported by current evidence.")
+            if "edit_files" in offered:
+                guidance.append("Use edit_files for a repair supported by current evidence.")
             inspection = " or ".join(sorted(READ_TOOLS & offered))
             if inspection:
                 guidance.append(
@@ -4109,12 +4103,9 @@ class DevToolGateway:
             )
         before_bytes = anchor_file.read_bytes()
         anchor_text, newline = self._source_text(before_bytes)
-        positions = [
-            match.start() for match in re.finditer(re.escape(intent.old_text), anchor_text)
-        ]
-        if not positions or (intent.occurrence != "all" and len(positions) < intent.occurrence):
+        selected = replacement_offsets(anchor_text, intent.old_text, intent.occurrence)
+        if not selected:
             raise ContractError("exact edit anchor is stale or absent from the current source")
-        selected = positions if intent.occurrence == "all" else [positions[intent.occurrence - 1]]
         position = selected[0]
         anchor_start_line = anchor_text[:position].count("\n") + 1
         anchor_end_line = anchor_text[:selected[-1] + len(intent.old_text) - 1].count("\n") + 1
