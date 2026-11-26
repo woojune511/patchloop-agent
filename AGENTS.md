@@ -82,11 +82,13 @@ its use.
    investigations, identify plausible alternatives and evidence that would weaken
    the leading explanation or make the intervention unnecessary; do not invent
    alternatives to fill a template.
-2. When the cause is uncertain, choose the smallest diagnostic or controlled change
-   that distinguishes the leading explanation from plausible alternatives. For a
-   known defect or requirement, make the smallest sufficient change. Consider
-   removing an ineffective rule before adding prompts, state, tools, or gates;
-   keep added complexity proportional to the demonstrated problem.
+2. When the cause is uncertain, start with the smallest diagnostic or controlled
+   change that distinguishes the leading explanation from plausible alternatives.
+   For a known defect, make the simplest change that addresses the root cause.
+   For a clear requirement, make the simplest change that fulfills it. In both
+   cases, preserve existing behavior outside the intended change.
+   Consider removing an ineffective rule before adding prompts, state, tools,
+   or gates. Keep added complexity proportional to the demonstrated problem.
    Do not automatically continue the latest experiment or prescribe memory.
    Before a context change, inspect actual model requests to distinguish missing,
    truncated or stale evidence from delivered evidence not reflected in subsequent
