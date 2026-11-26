@@ -6,7 +6,8 @@ injected into public-task solver prompts. Implementation contracts live in
 for the retained `dev`/`repair` commands.
 
 항상 눈앞의 문제만을 해결하려 하지 말고 근본적인 원인과 해결책을 생각해야 한다.
-과하게 방어적인 개발을 하면 안 된다.
+방어 로직은 확인된 실패 경로나 명시된 실행 계약을 근거로 추가하고,
+실제로 보호해야 할 범위에 맞춘다.
 LLM (Agent) Engineer로서 중요한 기술적 문제, 해결과정을 잘 기록해야 한다.
 
 ## Mission and current lane
@@ -100,8 +101,10 @@ its use.
    Include why the problem was selected, what decision the result changed or
    preserved, and what remains unresolved within the investigated conditions.
    Do not append run narratives to current guidance; routine fixes need no new record.
-4. Run the focused test, Ruff, the fast suite, and mock smoke as relevant. Use a
-   bounded comparison when a causal question needs one, not for every routine fix.
+4. Verify changed and preserved behavior against requirements and existing
+   contracts. Check a representative boundary case where they interact.
+   Run focused tests, Ruff, the fast suite, and mock smoke as relevant. Use a
+   bounded comparison when needed to answer a causal question.
    Before a comparison, record the question, baseline, intended intervention, task
    selection, model, resource limits, adoption criteria, and stop conditions. Keep
    other relevant conditions fixed or document their differences; record the
