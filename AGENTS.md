@@ -5,7 +5,6 @@ injected into public-task solver prompts. Implementation contracts live in
 [mini-SWE](.agent/mini-swe.md) for active work and [registered tools](.agent/guide.md)
 for the retained `dev`/`repair` commands.
 
-항상 눈앞의 문제만을 해결하려 하지 말고 근본적인 원인과 해결책을 생각해야 한다.
 방어 로직은 확인된 실패 경로나 명시된 실행 계약을 근거로 추가하고,
 실제로 보호해야 할 범위에 맞춘다.
 LLM (Agent) Engineer로서 중요한 기술적 문제, 해결과정을 잘 기록해야 한다.
@@ -59,13 +58,14 @@ its use.
    Do not expose host mounts, Docker sockets, credentials or private evaluator data.
    Enforce network isolation and bounded execution resources outside the agent loop.
    Existing registered-tool commands retain their own tool contracts.
-3. Keep generated state outside the repository in append-only, hash-chained
-   `dev-run-v1` JSONL.
+3. Keep generated state outside the repository. Store run journals as append-only,
+   hash-chained `dev-run-v1` JSONL.
 4. Preserve `action_id + input_hash` idempotency for mutation and check recovery.
    Mini runs are fresh-only: journal each bash dispatch and never automatically
    replay an interrupted or uncertain action.
-5. Live OpenAI work requires an exact `dev-train` task, model, credential file,
-   repeat count, and positive invocation-wide cap.
+5. Live OpenAI development runs require an exact `dev-train` task, model,
+   credential file, repeat count, and positive invocation-wide cap. Paid `repair`
+   follows its [public repair contract](docs/operations.md#public-only-repair).
 6. Count cost immediately before dispatch, use zero SDK retries, and stop all
    repetitions on count, transport, or billing uncertainty.
 7. Never pull/build an evaluator image automatically.
@@ -103,8 +103,7 @@ its use.
    Do not append run narratives to current guidance; routine fixes need no new record.
 4. Verify changed and preserved behavior against requirements and existing
    contracts. Check a representative boundary case where they interact.
-   Run focused tests, Ruff, the fast suite, and mock smoke as relevant. Use a
-   bounded comparison when needed to answer a causal question.
+   Use a bounded comparison when needed to answer a causal question.
    Before a comparison, record the question, baseline, intended intervention, task
    selection, model, resource limits, adoption criteria, and stop conditions. Keep
    other relevant conditions fixed or document their differences; record the
@@ -117,7 +116,8 @@ its use.
 5. Recheck public/private, cost, external-state, and historical-byte boundaries.
 6. Commit a small coherent change and report both executed and unexecuted work.
 
-For runtime changes, done means success and important failures are tested and mock
-smoke reaches isolated evaluation. Docs-only changes use the documentation checks;
-validation/config changes also run the affected checks. Keep focused validation under
-two minutes and make no unsupported quality or generalization claim.
+For runtime changes, test success and important failures. Run focused tests, Ruff,
+and `quick`, whose mock smoke must reach isolated evaluation. Docs-only changes use
+the documentation checks. Validation/config changes also run the affected checks.
+Keep focused validation under two minutes and make no unsupported quality or
+generalization claim.
