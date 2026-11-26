@@ -62,9 +62,9 @@ its use.
 4. Preserve `action_id + input_hash` idempotency for mutation and check recovery.
    Mini runs are fresh-only: journal each bash dispatch and never automatically
    replay an interrupted or uncertain action.
-5. Live OpenAI development runs require an exact `dev-train` task, model,
-   credential file, repeat count, and positive invocation-wide cap. Paid `repair`
-   follows its [public repair contract](docs/operations.md#public-only-repair).
+5. Live OpenAI development requires user approval for the exact `dev-train` task,
+   model, credential file, repeat count, and positive invocation-wide cap. Paid
+   `repair` follows the [public repair contract](docs/operations.md#public-only-repair).
 6. Count actual input and reserve cost immediately before dispatch. Use zero SDK
    retries. Stop remaining execution and repetitions on count, transport, billing,
    or process/container cleanup uncertainty.
