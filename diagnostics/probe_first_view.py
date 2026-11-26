@@ -9,7 +9,6 @@ from pathlib import Path
 
 from patchloop.artifacts import ArtifactStore
 from patchloop.dev.conversation import history_metadata, reconstruct_state, validate_model_input
-from patchloop.dev.mutation_tools import MUTATION_TOOLS
 from patchloop.runtime import repository_root, runtime_content_hash
 from patchloop.util import sha256_bytes
 
@@ -59,7 +58,7 @@ def force_probe(request: dict) -> tuple[dict, dict]:
     require(all(isinstance(name, str) for name in names) and len(names) == len(set(names)),
             "unique named tools required")
     require(set(names) == set(state.get("available_tool_names", []))
-            and {"run_probe", "stop_task"} <= set(names) and MUTATION_TOOLS.intersection(names),
+            and {"run_probe", "replace_text", "stop_task"} <= set(names),
             "available repair/probe tools required")
     require(next(t for t in tools if t["name"] == "run_probe").get("type") == "function",
             "registered function probe required")
