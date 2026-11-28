@@ -36,7 +36,6 @@ from patchloop.dev import (
     evidence_focus,
     helper_recovery,
     history_search,
-    hypothesis_pair,
     inspection_focus,
     native_compaction,
     probe_followup,
@@ -83,7 +82,6 @@ from patchloop.dev.conversation import (
     WINDOW_RULES,
     assemble_model_input,
     history_metadata,
-    reconstruct_state,
     segment_seed,
     validate_model_input,
 )
@@ -320,8 +318,6 @@ def _model_hash(request: RunRequest, pricing: ModelPricing | None) -> str:
             "model": request.model,
             "reasoning_effort": request.reasoning_effort,
             "context_policy": request.context_policy,
-            **({"hypothesis_pair": hypothesis_pair.contract()}
-               if request.hypothesis_policy != "none" else {}),
             **({"history_search_contract": history_search.contract()}
                if request.history_search_policy != "none" else {}),
             **({"agent_policy_contract": thin_policy.contract()}
@@ -472,7 +468,6 @@ def _manifest(
         probe_policy=request.probe_policy,
         probe_recheck=request.probe_recheck,
         history_search_policy=request.history_search_policy,
-        hypothesis_policy=request.hypothesis_policy,
         task_id=package.public.task_id,
         task_version=package.public.task_version,
         base_commit=package.public.repository.base_commit,
@@ -483,7 +478,6 @@ def _manifest(
         model_hash=model_hash,
         tool_surface_hash=dev_tool_surface_hash(
             history_search_policy=request.history_search_policy,
-            hypothesis_policy=request.hypothesis_policy,
             agent_policy=request.agent_policy,
             planning_policy=request.planning_policy, probe_policy=request.probe_policy,
             probe_recheck=request.probe_recheck,
@@ -2713,8 +2707,7 @@ def _requested_tool_from_openai(call: Any, *, agent_policy: str = "current",
                                 path_diagnosis_pending: bool = False,
                                 repair_test_comparison_pending: bool = False) -> RequestedTool:
     arguments = dict(call.arguments)
-    small = call.name in MUTATION_TOOLS | {"stop_task", "observe_original",
-                          hypothesis_pair.TOOL}
+    small = call.name in MUTATION_TOOLS | {"stop_task", "observe_original"}
     if small:
         annotations = {key: arguments.pop(key) for key in ("turn_decision", "memory_update")
                        if key in arguments}
@@ -2969,8 +2962,7 @@ def _model_error_issue(
 
 def _provider_tool_arguments(call: RequestedTool) -> dict[str, Any]:
     arguments = dict(call.arguments)
-    if call.name in MUTATION_TOOLS | {"stop_task", "observe_original",
-                     hypothesis_pair.TOOL}:
+    if call.name in MUTATION_TOOLS | {"stop_task", "observe_original"}:
         return _provider_rejected_call_arguments(call)
     if call.preserve_annotation_presence and not (
         {"turn_decision", "memory_update", "rejected_turn_decision"} & call.model_fields_set
@@ -3269,19 +3261,6 @@ def _build_segmented_model_input(
     )
     reason = force_reason or segments.boundary_reason(journal, binding)
     current = json.loads(context)
-    pair = current.get("hypothesis_comparison", {})
-    if pair.get("phase") == "sample" and current["available_tool_names"] == [hypothesis_pair.TOOL]:
-        frozen = hypothesis_pair.frozen_evidence(events, store, pair["request_id"])
-        base = segment_seed(hypothesis_pair.SAMPLE_PROMPT, frozen["public_task"], diagnosis=True)
-        segments.start(journal, store, base=base, state=frozen, reason="independent_hypothesis",
-                       parent_input_artifact=parent["model_input_artifact"],
-                       boundary_policy=boundary_policy, agent_policy=agent_policy, prepare=True)
-        # The journal links each dispatch to its parent; neither the link, peer output
-        # nor a varying segment ID may enter the request seen by either sampler.
-        return assemble_model_input(system_prompt=hypothesis_pair.SAMPLE_PROMPT, state=frozen,
-                                    history=[], previous_input=base, context_policy=segments.POLICY)
-    if binding and binding["reason"] == "independent_hypothesis":
-        reason = "hypothesis_comparison_return"
     diagnosing = diagnosis_context.pending(current)
     repairing = repair_context.pending(current)
     finalizing = completion_context.active(current)
@@ -3882,10 +3861,6 @@ def _attempt_card(result: DevToolResult, gateway: DevToolGateway) -> dict[str, A
                 "Limit conclusions to that experiment; its code or assertions may be wrong."
             ),
         }
-    if result.tool == hypothesis_pair.TOOL:
-        return {"action_id": result.action_id, "attempt": result.tool,
-                "result": result.output["phase"],
-                "next_question": "Use the paired diagnoses only as unverified predictions."}
     if result.tool == "stop_task":
         return {
             "action_id": result.action_id,
@@ -3919,8 +3894,7 @@ def _batch_attempt_card(
     for call in calls:
         if (call.turn_decision is None and "memory_update" not in call.model_fields_set
                 and started.get("workflow_gate") != "needs_path_diagnosis"
-                and call.name not in MUTATION_TOOLS | {"stop_task", "observe_original",
-                                                       hypothesis_pair.TOOL}):
+                and call.name not in MUTATION_TOOLS | {"stop_task", "observe_original"}):
             raise RecoveryError("completed tool batch is missing a public action decision")
         decisions.append(call.turn_decision.model_dump(mode="json")
                          if call.turn_decision is not None else None)
@@ -4279,7 +4253,6 @@ def _run_envelope(
         repair_recheck=request.repair_recheck,
         probe_recheck=request.probe_recheck,
         history_search_policy=request.history_search_policy,
-        hypothesis_policy=request.hypothesis_policy,
         repair_inspection_policy=request.repair_inspection_policy,
         planning_policy=request.planning_policy,
         agent_policy=request.agent_policy,
@@ -5244,8 +5217,6 @@ def _run_one(
                     **({"repair_inspection_policy": request.repair_inspection_policy}
                        if request.repair_inspection_policy != "protected-v1" else {}),
                     "context_policy": request.context_policy,
-                    **({"hypothesis_policy": request.hypothesis_policy}
-                       if request.hypothesis_policy != "none" else {}),
                     **({"history_search_policy": request.history_search_policy}
                        if request.history_search_policy != "none" else {}),
                     **({"retained_source_chars": request.retained_source_chars}
@@ -5700,7 +5671,6 @@ def _run_one_active(
         agent_policy=request.agent_policy,
         history_search_policy=request.history_search_policy,
         dependency_sources=caller_sources,
-        hypothesis_policy=request.hypothesis_policy,
     )
     # Diagnostic gateways may schedule bounded phases while sharing this loop's
     # ledger, counters, workspace, deadline and real action receipts. Default runs
@@ -6107,20 +6077,6 @@ def _run_one_active(
                 max_correction_output_tokens=request.max_correction_output_tokens,
                 remaining_seconds=remaining_active_seconds(),
             )
-        pair_state = None
-        if request.hypothesis_policy == hypothesis_pair.POLICY:
-            pair_state = hypothesis_pair.review(journal.events())
-            allowed = hypothesis_pair.allowed(
-                pair_state, policy, has_source=bool(projection.delivered_spans),
-                untouched=not (gateway.accepted_mutations or snapshot.diff.patch
-                               or snapshot.diff.untracked_files))
-            if hypothesis_pair.TOOL in allowed:
-                policy = replace(policy, allowed_tools=allowed)
-            elif pair_state["phase"] in {"sample", "compare"}:
-                release = {"reason": "pre-edit comparison no longer fits exploration resources",
-                           "request_id": pair_state["request_id"]}
-                journal.append("hypothesis_comparison_released", release)
-                pair_state = {**pair_state, **release, "phase": "released"}
         if not policy.completion_possible:
             terminal_completion_horizon = _completion_horizon_payload(
                 gateway,
@@ -6212,10 +6168,6 @@ def _run_one_active(
             if extension is not None:
                 context = extension.context(context)
             context_payload = json.loads(context)
-            if pair_state and (pair_state["phase"] != "offer"
-                               or hypothesis_pair.TOOL in policy.allowed_tools):
-                context_payload["hypothesis_comparison"] = hypothesis_pair.card(
-                    pair_state, snapshot.diff.patch_hash)
             if request.context_policy == segments.POLICY:
                 context_payload["remaining_budget"]["cost"] = {
                     "currency": "USD", "unit": "nanodollar",
@@ -6270,8 +6222,6 @@ def _run_one_active(
             check_ids=policy.check_ids,
             test_suite_ids=[suite.id for suite in gateway.public_task.test_suites],
             test_comparison_enabled=_test_comparison_enabled(policy, counters, request.limits),
-            hypothesis_phase=(pair_state["phase"] if hypothesis_pair.TOOL in policy.allowed_tools
-                              else None),
             allowed_tools=policy.allowed_tools,
             read_paths=policy.targeted_read_paths,
             planning_policy=request.planning_policy,
@@ -6580,9 +6530,6 @@ def _run_one_active(
             try:
                 mock_context = (canonical_json(thin_policy.project_state(
                     json.loads(context), "thin")) if request.agent_policy == "thin" else context)
-                if pair_state and pair_state["phase"] == "sample":
-                    mock_context = canonical_json(reconstruct_state(
-                        model_input, context_policy=segments.POLICY))
                 turn = mock_adapter.next_turn(mock_context, schemas)
             except Exception as exc:
                 terminal_code = DevTerminal.TASK_FAILED

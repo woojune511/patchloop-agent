@@ -59,6 +59,8 @@ class RepairRunRequest(RunRequest):
 
     source: Path
     sandbox: RepairSandbox
+    # Older repair requests may explicitly record the only previously accepted value.
+    hypothesis_policy: Literal["none"] = Field(default="none", exclude=True)
 
     @model_validator(mode="after")
     def public_execution_boundary(self) -> RepairRunRequest:

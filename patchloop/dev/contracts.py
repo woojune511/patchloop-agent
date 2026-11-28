@@ -530,8 +530,6 @@ class DevToolResult(StrictModel):
 
 
 class RunRequest(StrictModel):
-    hypothesis_policy: hypothesis_pair.Policy = Field(
-        default="none", exclude_if=lambda value: value == "none")
     provider: Literal["mock", "openai"]
     task: Path
     model: str
@@ -596,13 +594,6 @@ class RunRequest(StrictModel):
 
     @model_validator(mode="after")
     def provider_options_match(self) -> RunRequest:
-        if self.hypothesis_policy != "none" and (
-            not isinstance(self, DevRunRequest) or self.context_policy != segments.POLICY
-            or self.agent_policy != "current" or not self.enable_probes
-            or self.verification_policy != "public-checks-v1" or self.probe_policy != "none"
-        ):
-            raise ValueError("independent-pair-v1 requires dev, segmented-v1, current, "
-                             "public-checks-v1 and enabled probes with --probe-policy none")
         if self.history_search_policy != "none" and (
             self.context_policy != segments.POLICY or self.agent_policy != "current"
         ):
@@ -688,6 +679,7 @@ class DevRunRequest(RunRequest):
 
 
 class RunEnvelope(StrictModel):
+    # Historical run identity includes the retired policy when it was enabled.
     hypothesis_policy: hypothesis_pair.Policy = Field(
         default="none", exclude_if=lambda value: value == "none")
     official: Literal[False] = False

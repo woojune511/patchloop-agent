@@ -187,10 +187,6 @@ def dev(
         Literal["result-or-size-v1", "size-only-v1"],
         typer.Option("--segment-boundary-policy", help="Segmented-v1 transition condition."),
     ] = "result-or-size-v1",
-    hypothesis_policy: Annotated[
-        Literal["none", "independent-pair-v1"],
-        typer.Option("--hypothesis-policy", help="Optional independent pre-edit diagnoses."),
-    ] = "none",
     history_search_policy: Annotated[
         Literal["none", "public-v1"],
         typer.Option("--history-search", help="Search already delivered public run evidence."),
@@ -259,7 +255,6 @@ def dev(
                 retained_source_chars=retained_source_chars,
                 segment_boundary_policy=segment_boundary_policy,
                 history_search_policy=history_search_policy,
-                hypothesis_policy=hypothesis_policy,
                 completion_cost_policy=completion_cost_policy,
                 planning_policy=planning_policy,
                 agent_policy=agent_policy,

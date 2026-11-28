@@ -197,6 +197,17 @@ def test_public_request_is_not_a_dev_task_and_rejects_private_material(request_f
         repair.RepairRunRequest.model_validate({**request.model_dump(), "provider": "openai"})
 
 
+def test_repair_accepts_legacy_disabled_hypothesis_policy(request_file):
+    request = load_request(request_file)
+    raw = json.loads(request_file.read_bytes())
+    request_file.write_text(json.dumps(raw | {"hypothesis_policy": "none"}), encoding="utf-8")
+    assert load_request(request_file).model_dump() == request.model_dump()
+    with pytest.raises(ValidationError, match="hypothesis_policy"):
+        repair.RepairRunRequest.model_validate(request.model_dump() | {
+            "hypothesis_policy": "independent-pair-v1",
+        })
+
+
 def test_prepared_image_failure_stops_before_any_provider_call(request_file, monkeypatch):
     raw = load_request(request_file).model_dump()
     raw.update(provider="openai", model="gpt-5.4-mini-2026-03-17", max_cost_usd="1",

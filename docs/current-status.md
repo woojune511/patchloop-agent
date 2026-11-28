@@ -14,6 +14,8 @@ For new work, read the [mini contract](../.agent/mini-swe.md) and linked source/
 The [registered-tool guide](../.agent/guide.md) applies to retained `dev`/`repair`
 commands. New registered-tool turns offer `edit_files` for mutations, and prior
 `replace_text` receipts retain their recovery path.
+The pre-edit `independent-pair-v1` option has been retired from fresh `dev` runs.
+See the [closed experiment](history/2026-11-09-hypothesis-pair-results.md).
 
 ## Working baseline
 

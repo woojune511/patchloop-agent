@@ -205,8 +205,9 @@ execution, distinct from exit 1 for a completed wrong-answer result.
 
 See [context](plans/native-context-window.md), [planning](planning-experiment.md),
 [probes](probe-cases.md), [recheck](probe-recheck.md), [dependencies](prepared-probe-dependencies.md),
-[tests](selected-tests.md), [panel](current-dev20.md), and the opt-in
-[pre-edit pair](../docs/history/2026-11-09-pre-edit-hypotheses.md).
+[tests](selected-tests.md), and [panel](current-dev20.md).
+The retired [pre-edit pair](../docs/history/2026-11-09-hypothesis-pair-results.md)
+remains readable through its saved envelopes, manifests and journals.
 
 Public [repair and repair-verify](../examples/repair/README.md) return public evidence,
 acceptance `NOT_RUN`. Verification compares unchanged submitted tests without a model.

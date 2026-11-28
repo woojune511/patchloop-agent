@@ -29,7 +29,6 @@ from patchloop.dev import (
     helper_program,
     helper_recovery,
     history_search,
-    hypothesis_pair,
     observation_correction,
     original_obligation,
     probe_cases,
@@ -111,7 +110,7 @@ from patchloop.verifier.policy import _is_test_path, validate_test_addition, ver
 
 READ_TOOLS = DEV_READ_TOOLS
 SINGLE_ACTION_TOOLS = DEV_SINGLE_ACTION_TOOLS
-ALL_DEV_TOOLS = READ_TOOLS | SINGLE_ACTION_TOOLS | {history_search.TOOL, hypothesis_pair.TOOL}
+ALL_DEV_TOOLS = READ_TOOLS | SINGLE_ACTION_TOOLS | {history_search.TOOL}
 _MAX_MUTATION_HUNK_CHARS = 24_000
 _MAX_NOTE_SOURCE_BODY_CHARS = 24_000
 _PATCH_ERROR_LINE = re.compile(r"corrupt patch at (?:<stdin>:|line )(\d+)")
@@ -280,7 +279,6 @@ def dev_tool_schemas(
     agent_policy: str = "current",
     verification_policy: str = "reproduction-gated-v1",
     history_search_policy: history_search.Policy = "none",
-    hypothesis_phase: str | None = None,
     read_range_only: bool = False,
     dependency_sources: Sequence[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -642,8 +640,6 @@ def dev_tool_schemas(
         if history_search_policy != history_search.POLICY:
             raise ContractError("unknown history search policy")
         schemas.append(history_search.schema())
-    if hypothesis_phase is not None:
-        schemas.append(hypothesis_pair.schema(hypothesis_phase))
     decision_modes = {
         history_search.TOOL: "inspect",
         "search_files": "inspect",
@@ -668,15 +664,6 @@ def dev_tool_schemas(
         if name not in enabled:
             continue
         parameters = schema["parameters"]
-        if name == hypothesis_pair.TOOL:
-            projected.append(schema)
-            continue
-        if hypothesis_phase == "compare" and name == "run_probe":
-            schema["description"] += " " + hypothesis_pair.COMPARE
-            parameters["properties"]["replay_action_id"] = {"type": "null"}
-            parameters["properties"]["python_source"]["type"] = "string"
-            parameters["properties"]["question"]["type"] = "string"
-            parameters["properties"]["purpose"] = reproduction.purpose_schema()["anyOf"][0]
         if dependency_sources is not None and name in {"read_file", "search_files"}:
             scopes = ["repository", *[source["scope"] for source in dependency_sources]]
             parameters["properties"]["source_scope"] = {
@@ -749,12 +736,6 @@ def validate_tool_batch(
         raise ContractError("model response requested a tool unavailable at the current gate")
     if agent_policy not in {"current", "thin"}:
         raise ContractError("unknown agent policy")
-    if hypothesis_pair.TOOL in names:
-        if (len(names) != 1
-                or {"turn_decision", "rejected_turn_decision", "memory_update"}
-                & calls[0].model_fields_set):
-            raise ContractError("paired diagnosis requires one unannotated action")
-        return "single_action"
     if path_diagnosis_pending or repair_test_comparison_pending:
         if any({"turn_decision", "rejected_turn_decision", "memory_update"}
                & call.model_fields_set for call in calls):
@@ -853,7 +834,6 @@ class DevToolGateway:
         retained_source_chars: RetainedSourceChars = RETAINED_SOURCE_CHARS,
         agent_policy: str = "current",
         history_search_policy: history_search.Policy = "none",
-        hypothesis_policy: hypothesis_pair.Policy = "none",
         read_range_only: bool = False,
         dependency_sources: DependencySources | None = None,
         supplemental_checks: tuple[RequiredPublicCheck, ...] = (),
@@ -878,7 +858,6 @@ class DevToolGateway:
         if history_search_policy not in {"none", history_search.POLICY}:
             raise ContractError("unknown history search policy")
         self.history_search_policy = history_search_policy
-        self.hypothesis_policy = hypothesis_policy
         self.read_range_only = read_range_only
         from patchloop.dev.history_evidence import EvidenceHistory
 
@@ -3446,13 +3425,6 @@ class DevToolGateway:
                 )
                 evidence_cache_hit = False
             elif is_probe:
-                if (self.hypothesis_policy == hypothesis_pair.POLICY
-                        and hypothesis_pair.review(self.journal.events())["phase"] == "compare"
-                        and (call.arguments.get("replay_action_id") is not None
-                             or not call.arguments.get("question")
-                             or call.arguments.get("purpose") != {"kind": "helper"}
-                             or not call.arguments.get("python_source"))):
-                    raise ContractError("comparison requires a fresh public helper probe")
                 if pending is not None and pending["baseline_diff_hash"] != baseline:
                     raise RecoveryError("pending probe workspace no longer matches admitted diff")
                 output = self._run_probe(
@@ -3480,13 +3452,6 @@ class DevToolGateway:
                     output["repair_prediction"] = repair_prediction.assess(
                         prediction_observation, output,
                         {"run_id": self.journal.run_id, "action_id": call.action_id})
-                evidence_cache_hit = False
-            elif call.name == hypothesis_pair.TOOL:
-                if (self.hypothesis_policy != hypothesis_pair.POLICY or self.accepted_mutations
-                        or baseline_summary.patch or baseline_summary.untracked_files):
-                    raise ContractError("independent diagnosis requires an enabled pre-edit run")
-                output = hypothesis_pair.control_result(
-                    hypothesis_pair.review(self.journal.events()), call.arguments)
                 evidence_cache_hit = False
             elif call.name == history_search.TOOL:
                 if self.history_search_policy != history_search.POLICY:
