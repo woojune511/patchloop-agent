@@ -336,8 +336,7 @@ def _model_hash(request: RunRequest, pricing: ModelPricing | None) -> str:
                if request.completion_cost_policy != DEFAULT_COMPLETION_COST_POLICY else {}),
             **({"repair_inspection_policy": request.repair_inspection_policy}
                if request.repair_inspection_policy != "protected-v1" else {}),
-            **({"segment_contract": segments.contract(
-                request.segment_boundary_policy, agent_policy=request.agent_policy)}
+            **({"segment_contract": segments.contract(agent_policy=request.agent_policy)}
                if request.context_policy == segments.POLICY else {}),
             "compaction_contract": native_compaction.policy_contract(request),
             **({"planning_contract": working_plan.contract(request.planning_policy)}
@@ -3093,7 +3092,6 @@ def _build_model_input(
     planning_policy: str = "none",
     agent_policy: str = "current",
     force_segment_reason: str | None = None,
-    segment_boundary_policy: segments.BoundaryPolicy = segments.DEFAULT_BOUNDARY_POLICY,
     history_search_policy: history_search.Policy = "none",
     additional_public_exchanges: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -3107,7 +3105,6 @@ def _build_model_input(
                 latest_results=latest_tool_results, planning_policy=planning_policy,
                 agent_policy=agent_policy,
                 force_reason=force_segment_reason,
-                boundary_policy=segment_boundary_policy,
                 history_search_policy=history_search_policy,
                 additional_public_exchanges=additional_public_exchanges,
             )
@@ -3235,7 +3232,6 @@ def _segment_current_view(state, history, latest_results, agent_policy="current"
 
 def _build_segmented_model_input(
     *, journal, store, context, latest_results, planning_policy, force_reason=None,
-    boundary_policy: segments.BoundaryPolicy = segments.DEFAULT_BOUNDARY_POLICY,
     agent_policy="current",
     history_search_policy: history_search.Policy = "none",
     additional_public_exchanges=None,
@@ -3243,7 +3239,7 @@ def _build_segmented_model_input(
     """A public, explicitly lossy handoff; never splice or fabricate native history."""
     events = journal.events()
     binding, handoff = segments.active(
-        journal, store, boundary_policy=boundary_policy, agent_policy=agent_policy,
+        journal, store, boundary_policy=segments.DEFAULT_BOUNDARY_POLICY, agent_policy=agent_policy,
     )
     decision = next((e["payload"] for e in reversed(events)
                      if e["event_type"] == "turn_decision_recorded"), None)
@@ -3347,7 +3343,6 @@ def _build_segmented_model_input(
         binding = segments.start(
             journal, store, base=base, state=state, reason=reason,
             parent_input_artifact=parent["model_input_artifact"] if parent else None,
-            boundary_policy=boundary_policy,
             agent_policy=agent_policy, prepare=True, replace_pending=replace_pending,
             evidence_manifest=manifest,
         )
@@ -4269,9 +4264,7 @@ def _run_envelope(
             )
             if request.completion_cost_policy != DEFAULT_COMPLETION_COST_POLICY else None
         ),
-        segment_boundary_policy=request.segment_boundary_policy,
-        segment_contract=(segments.contract(
-            request.segment_boundary_policy, agent_policy=request.agent_policy)
+        segment_contract=(segments.contract(agent_policy=request.agent_policy)
                           if request.context_policy == segments.POLICY else None),
         compaction_contract=native_compaction.policy_contract(request),
         probe_image_digest=(probe_profile(probe_dependencies)["image_digest"]
@@ -5224,9 +5217,6 @@ def _run_one(
                     **({"evaluation_reserve_seconds": request.evaluation_reserve_seconds}
                        if isinstance(request, DevRunRequest)
                        and request.evaluation_reserve_seconds else {}),
-                    **({"segment_boundary_policy": request.segment_boundary_policy}
-                       if request.segment_boundary_policy != segments.DEFAULT_BOUNDARY_POLICY
-                       else {}),
                     **({"max_output_tokens": request.max_output_tokens}
                        if request.max_output_tokens != DEFAULT_OUTPUT_CEILING else {}),
                     **({"max_correction_output_tokens": request.max_correction_output_tokens}
@@ -5314,7 +5304,7 @@ def _run_one(
             try:
                 segment_store = ArtifactStore(state_root / "artifacts")
                 segments.active(journal, segment_store,
-                                boundary_policy=request.segment_boundary_policy,
+                                boundary_policy=segments.DEFAULT_BOUNDARY_POLICY,
                                 agent_policy=request.agent_policy)
                 _validate_recorded_continuations(journal.events(), segment_store)
                 for event in journal.events():
@@ -6196,7 +6186,6 @@ def _run_one_active(
                 context_policy=request.context_policy,
                 planning_policy=request.planning_policy,
                 agent_policy=request.agent_policy,
-                segment_boundary_policy=request.segment_boundary_policy,
                 history_search_policy=request.history_search_policy,
                 additional_public_exchanges=additional_public_exchanges,
             )
@@ -6365,7 +6354,6 @@ def _run_one_active(
                                 context_policy=segments.POLICY,
                                 planning_policy=request.planning_policy,
                                 agent_policy=request.agent_policy,
-                                segment_boundary_policy=request.segment_boundary_policy,
                                 history_search_policy=request.history_search_policy,
                                 force_segment_reason=fallback,
                                 additional_public_exchanges=additional_public_exchanges,
@@ -6380,7 +6368,6 @@ def _run_one_active(
                         latest_tool_results=input_results, context_policy=segments.POLICY,
                         planning_policy=request.planning_policy,
                         agent_policy=request.agent_policy,
-                        segment_boundary_policy=request.segment_boundary_policy,
                         history_search_policy=request.history_search_policy,
                         force_segment_reason="+".join(reasons),
                         additional_public_exchanges=additional_public_exchanges,
@@ -6435,7 +6422,6 @@ def _run_one_active(
                                 context_policy=segments.POLICY,
                                 planning_policy=request.planning_policy,
                                 agent_policy=request.agent_policy,
-                                segment_boundary_policy=request.segment_boundary_policy,
                                 history_search_policy=request.history_search_policy,
                                 force_segment_reason=fallback,
                                 additional_public_exchanges=additional_public_exchanges,
@@ -6450,7 +6436,6 @@ def _run_one_active(
                         latest_tool_results=input_results, context_policy=segments.POLICY,
                         planning_policy=request.planning_policy,
                         agent_policy=request.agent_policy,
-                        segment_boundary_policy=request.segment_boundary_policy,
                         history_search_policy=request.history_search_policy,
                         force_segment_reason="input_tokens",
                         additional_public_exchanges=additional_public_exchanges,

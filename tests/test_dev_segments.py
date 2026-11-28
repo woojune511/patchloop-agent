@@ -43,11 +43,10 @@ def no_network(monkeypatch):
 
 
 def configured(monkeypatch, tmp_path, *, planning="none", incomplete_at=(), oversized_at=(),
-               with_notes=False, boundary_policy=segments.DEFAULT_BOUNDARY_POLICY, script=None):
+               with_notes=False, script=None):
     request, inputs, counted = _provider_smoke(monkeypatch, tmp_path)
     request = request.model_copy(update={"context_policy": segments.POLICY,
-                                         "planning_policy": planning,
-                                         "segment_boundary_policy": boundary_policy})
+                                         "planning_policy": planning})
     implementation = runner.OpenAIResponsesAdapter
     script = script or MockDevAdapter("csv-quoted-newline")
     delivered = []

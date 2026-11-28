@@ -76,8 +76,11 @@ def pack_result(turn, result, estimator, *, level="central"):
     state = copy.deepcopy(turn.state)
     state["segment_handoff"] = copy.deepcopy(turn.handoff)
     events = after_search_events(turn)
-    required_boundary = segments.boundary_reason(
-        SimpleNamespace(events=lambda: events), turn.turn["context_segment"]["binding"])
+    binding = turn.turn["context_segment"]["binding"]
+    required_boundary = (
+        None if binding and binding.get("boundary_policy") == segments.SIZE_ONLY_BOUNDARY_POLICY
+        else segments.boundary_reason(SimpleNamespace(events=lambda: events), binding)
+    )
     call = RequestedTool(name=search.TOOL, action_id=f"offline-history-{turn.sequence}",
                          arguments={"query": result["query"]}, turn_decision={
                              "mode": "inspect", "basis": "Recover original public conditions.",

@@ -81,7 +81,6 @@ def install(branch, variant="investigate-v1"):
         replacement = segments.start(
             branch.journal, branch.store, base=base, state=copy.deepcopy(handoff["state"]),
             reason=binding["reason"], parent_input_artifact=binding["parent_input_artifact"],
-            boundary_policy=branch.request.segment_boundary_policy,
             agent_policy=branch.request.agent_policy, prepare=True, replace_pending=True,
             evidence_manifest=copy.deepcopy(handoff.get("evidence_manifest")),
         )

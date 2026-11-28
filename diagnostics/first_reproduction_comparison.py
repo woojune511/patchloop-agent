@@ -465,7 +465,6 @@ def diagnostic_hooks(branch):
                 },
                 reason="diagnostic_public_checkpoint",
                 parent_input_artifact=None,
-                boundary_policy=branch.request.segment_boundary_policy,
                 agent_policy=branch.request.agent_policy,
                 prepare=True,
             )

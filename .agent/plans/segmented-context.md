@@ -48,11 +48,9 @@ own major result remains pending until a later decision; the watermark is the
 reviewing turn's start, not its batch finish. This proves delivery and subsequent
 action, not understanding, a causal pivot, or a substantive plan update.
 
-`--segment-boundary-policy result-or-size-v1` preserves that default. The opt-in
-`size-only-v1` disables only this result-triggered handoff; the same segment retains
-native continuation until a size ceiling requires a fresh public seed. Plan review
-after results still applies. No prompt/schema, note, tool, repair or cost-policy
-change accompanies the option. It requires `--context-policy segmented-v1`.
+Fresh segmented runs use `result-or-size-v1`. The historical
+[size-only replay](../../docs/history/2026-10-19-size-only-replay.md) used the
+same size ceilings while suppressing the result-triggered handoff.
 
 Size can override the wait at a completed execution boundary:
 

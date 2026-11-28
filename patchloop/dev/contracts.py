@@ -586,7 +586,7 @@ class RunRequest(StrictModel):
         default=RETAINED_SOURCE_CHARS,
         exclude_if=lambda value: value == RETAINED_SOURCE_CHARS,
     )
-    segment_boundary_policy: segments.BoundaryPolicy = segments.DEFAULT_BOUNDARY_POLICY
+    segment_boundary_policy: Literal["result-or-size-v1"] = segments.DEFAULT_BOUNDARY_POLICY
     completion_cost_policy: cost.CompletionCostPolicy = cost.DEFAULT_COMPLETION_COST_POLICY
     compact_at_input_tokens: int | None = Field(default=None, gt=0, lt=272_000)
     accept_compaction_model_limit_reservation: bool = False
@@ -609,9 +609,6 @@ class RunRequest(StrictModel):
         if (self.completion_cost_policy != cost.DEFAULT_COMPLETION_COST_POLICY
                 and self.context_policy != segments.POLICY):
             raise ValueError("--completion-cost-policy reservation requires segmented-v1")
-        if (self.segment_boundary_policy != segments.DEFAULT_BOUNDARY_POLICY
-                and self.context_policy != segments.POLICY):
-            raise ValueError("--segment-boundary-policy size-only-v1 requires segmented-v1")
         if self.prepared_probe_dependencies is not None and not self.enable_probes:
             raise ValueError("--prepared-probe-dependencies requires --enable-probes")
         try:
@@ -732,6 +729,7 @@ class RunEnvelope(StrictModel):
         default=RETAINED_SOURCE_CHARS,
         exclude_if=lambda value: value == RETAINED_SOURCE_CHARS,
     )
+    # Historical envelopes bind the boundary policy used when they were written.
     segment_boundary_policy: segments.BoundaryPolicy = Field(
         default=segments.DEFAULT_BOUNDARY_POLICY,
         exclude_if=lambda value: value == segments.DEFAULT_BOUNDARY_POLICY,

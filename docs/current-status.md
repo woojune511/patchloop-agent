@@ -16,6 +16,9 @@ commands. New registered-tool turns offer `edit_files` for mutations, and prior
 `replace_text` receipts retain their recovery path.
 The pre-edit `independent-pair-v1` option has been retired from fresh `dev` runs.
 See the [closed experiment](history/2026-11-09-hypothesis-pair-results.md).
+Fresh segmented runs use `result-or-size-v1`. The
+[size-only comparison](history/2026-11-10-sqlfluff-context-policies.md) remains
+available as historical evidence.
 
 ## Working baseline
 

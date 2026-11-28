@@ -74,37 +74,20 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", forbidden)
 
 
-@pytest.mark.parametrize("force_token_handoff", [False, True])
 def test_actual_request_keeps_latest_recheck_parent_and_updated_source_after_handoff(
-    tmp_path, monkeypatch, force_token_handoff,
+    tmp_path, monkeypatch,
 ):
     request, inputs, counted, views = configured(
         monkeypatch, tmp_path,
-        boundary_policy="size-only-v1" if force_token_handoff else "result-or-size-v1",
         script=RepairThenStop(),
     )
-    if force_token_handoff:
-        count = runner.OpenAIResponsesAdapter.count_input_tokens_v2
-        forced = False
-
-        def count_with_one_boundary(self, payload, **options):
-            nonlocal forced
-            tokens = count(self, payload, **options)
-            if len(inputs) == 4 and not forced:
-                forced = True
-                return 60_001
-            return tokens
-
-        monkeypatch.setattr(runner.OpenAIResponsesAdapter, "count_input_tokens_v2",
-                            count_with_one_boundary)
     sandbox = FailedRecheckSandbox()
     monkeypatch.setattr(runner, "_live_sandbox_preflight", lambda *args, **kwargs: sandbox)
     request = request.model_copy(update={"repair_recheck": True})
     result = runner.run_dev(request)["runs"][0]
     assert result["terminal"] == "AGENT_STOPPED" and result["accepted_mutations"] == 2
     assert len(sandbox.executions) == 2 and len(inputs) == 5
-    assert len(counted) == 5 + force_token_handoff
-    assert inputs == [*counted[:4], counted[-1]]
+    assert inputs == counted
     journal, store = records(request)
     events = journal.events()
     recheck = next(event["payload"] for event in events
@@ -157,9 +140,6 @@ def test_actual_request_keeps_latest_recheck_parent_and_updated_source_after_han
         "repair-current-failure")
     handoff_sources = _SourceIndex(handoff["base"], archive_kind=PUBLIC_EVIDENCE_KIND)
     assert handoff_sources.observed[(PATH, current_hash)][UPDATED_LINE_NUMBER][0] == UPDATED_LINE
-    if force_token_handoff:
-        assert views[-1]["segment_handoff"]["reason"] == "input_tokens"
-        assert result["call_counts"]["model"] == 5
     for event in events:
         if event["event_type"] == "turn_started":
             runner._load_active_model_input(event["payload"], store, context_policy=segments.POLICY)

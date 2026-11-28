@@ -184,7 +184,7 @@ def dev(
                           help="Previously observed source pool in characters: 24000 or 48000."),
     ] = 24_000,
     segment_boundary_policy: Annotated[
-        Literal["result-or-size-v1", "size-only-v1"],
+        Literal["result-or-size-v1"],
         typer.Option("--segment-boundary-policy", help="Segmented-v1 transition condition."),
     ] = "result-or-size-v1",
     history_search_policy: Annotated[

@@ -47,7 +47,7 @@ def configured_source(request, tmp_path_factory):
         provider="openai", task=public, model="gpt-5.4-mini-2026-03-17",
         reasoning_effort="medium", max_cost_usd=Decimal("1.20"),
         env_file=root / "absent.env", state_root=root / "state",
-        context_policy="segmented-v1", segment_boundary_policy="size-only-v1",
+        context_policy="segmented-v1",
         completion_cost_policy="completion-recovery-v1", max_output_tokens=40000,
         max_correction_output_tokens=25000, retained_source_chars=48000,
         evaluation_reserve_seconds=330, enable_probes=True,
@@ -93,6 +93,7 @@ def test_fork_preserves_configuration_only_when_requested(
             "model", "reasoning_effort", "max_output_tokens", "max_correction_output_tokens",
             "reproduction_acquisition", "history_search_policy", "agent_policy",
             "retained_source_chars", "evaluation_reserve_seconds", "probe_recheck",
+            "segment_boundary_policy",
         )
         for field in fields:
             assert getattr(branch.request, field) == getattr(old, field), field

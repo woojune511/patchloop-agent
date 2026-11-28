@@ -105,40 +105,22 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", forbidden)
 
 
-@pytest.mark.parametrize("failure_mode,force_token_handoff", [
-    ("wording", False), ("processing", True),
-])
+@pytest.mark.parametrize("failure_mode", ["wording", "processing"])
 def test_residual_failure_reaches_next_request_then_repair_checks_and_normal_finish(
-    tmp_path, monkeypatch, smoke_package, failure_mode, force_token_handoff,
+    tmp_path, monkeypatch, smoke_package, failure_mode,
 ):
     backend = ExecutingProbe()
     request, inputs, counted, views = configured(
         monkeypatch, tmp_path, script=ReviseAfterCurrentFailure(smoke_package.public, failure_mode),
-        boundary_policy="size-only-v1" if force_token_handoff else "result-or-size-v1",
     )
     monkeypatch.setattr(runner, "DockerProbeSandbox", lambda: backend)
     request = request.model_copy(update={"enable_probes": True})
     original_limits = request.limits.model_dump()
-    if force_token_handoff:
-        count = runner.OpenAIResponsesAdapter.count_input_tokens_v2
-        forced = False
-
-        def count_with_one_boundary(self, payload, **options):
-            nonlocal forced
-            tokens = count(self, payload, **options)
-            if len(inputs) == 3 and not forced:
-                forced = True
-                return 60_001
-            return tokens
-
-        monkeypatch.setattr(runner.OpenAIResponsesAdapter, "count_input_tokens_v2",
-                            count_with_one_boundary)
     result = runner.run_dev(request)["runs"][0]
     assert_submitted(result)
     assert result["accepted_mutations"] == 2
     assert result["call_counts"]["model"] == len(inputs) == 6
-    assert len(counted) == 6 + force_token_handoff
-    assert inputs == (counted[:3] + counted[4:] if force_token_handoff else counted)
+    assert inputs == counted
     assert request.limits.model_dump() == original_limits
     assert backend.calls == 3 and backend.sources[0] == backend.sources[1] == backend.sources[2]
 
@@ -187,8 +169,6 @@ def test_residual_failure_reaches_next_request_then_repair_checks_and_normal_fin
     assert source["source_diff_hash"] == first_edit["workspace_diff_hash"]
     assert any("for physical_line in text.splitlines():" in span.get("content", "")
                for span in delivered_edit["output"]["revalidated_spans"])
-    if force_token_handoff:
-        assert failed_request["segment_handoff"]["reason"] == "input_tokens"
 
     finished = next(row for row in results if row["action_id"] == "normal-finish")
     checked = next(row for row in results if row["action_id"] == "final-public-check")

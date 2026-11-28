@@ -41,6 +41,7 @@ INSTRUCTIONS = (
 
 
 def contract(boundary_policy: BoundaryPolicy = DEFAULT_BOUNDARY_POLICY, *, agent_policy="current"):
+    """Describe current and historical segment identities for receipt validation."""
     boundaries = {
         DEFAULT_BOUNDARY_POLICY: "major-result-next-valid-decision-completed-batch-or-size-v1",
         SIZE_ONLY_BOUNDARY_POLICY: "size-only-v1",
@@ -160,8 +161,6 @@ def commit(journal, store):
 def boundary_reason(journal, binding):
     if binding is None:
         return "initial"
-    if binding.get("boundary_policy", DEFAULT_BOUNDARY_POLICY) == SIZE_ONLY_BOUNDARY_POLICY:
-        return None
     events = journal.events()
     decision = _latest(events, "turn_decision_recorded")
     batch = _latest(events, "tool_batch_finished")
@@ -184,10 +183,10 @@ def is_fresh(journal, binding):
 
 
 def start(journal, store, *, base, state, reason, parent_input_artifact,
-          boundary_policy: BoundaryPolicy = DEFAULT_BOUNDARY_POLICY, agent_policy="current",
-          prepare=False, replace_pending=False, evidence_manifest=None):
+          agent_policy="current", prepare=False, replace_pending=False, evidence_manifest=None):
     journal.require_execution_lock()
-    previous, _ = active(journal, store, boundary_policy=boundary_policy, agent_policy=agent_policy)
+    previous, _ = active(journal, store, boundary_policy=DEFAULT_BOUNDARY_POLICY,
+                         agent_policy=agent_policy)
     if is_fresh(journal, previous) and not replace_pending:
         return previous
     if prepare:
@@ -224,10 +223,8 @@ def start(journal, store, *, base, state, reason, parent_input_artifact,
     binding = {
         "previous_segment_id": previous["segment_id"] if previous else None,
         "reason": reason, "cursor": cursor(events),
-        "contract_hash": sha256_json(contract(boundary_policy, agent_policy=agent_policy)),
+        "contract_hash": sha256_json(contract(agent_policy=agent_policy)),
         **({"agent_policy": agent_policy} if agent_policy != "current" else {}),
-        **({"boundary_policy": boundary_policy}
-           if boundary_policy != DEFAULT_BOUNDARY_POLICY else {}),
         "handoff_artifact": artifact.model_dump(mode="json"),
         "seed_hash": sha256_json(base), "state_hash": sha256_json(state),
         "parent_input_artifact": parent_input_artifact,

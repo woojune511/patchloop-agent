@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import httpx
 import pytest
 from pydantic import ValidationError
 from test_dev_planning import request as mock_request
-from test_dev_runner import _crash_journal_once, _SimulatedCrash
 from test_dev_segments import assert_submitted, configured, records
 from test_dev_tools import file_edit_arguments
 from typer.testing import CliRunner
@@ -18,9 +16,6 @@ from patchloop.dev.contracts import DevModelTurn, DevRunEnvelope, DevRunRequest,
 from patchloop.dev.conversation import reconstruct_state
 from patchloop.dev.model import MockDevAdapter
 from patchloop.errors import RecoveryError, ResumeContractMismatch
-from patchloop.util import canonical_json
-
-POLICIES = [segments.DEFAULT_BOUNDARY_POLICY, segments.SIZE_ONLY_BOUNDARY_POLICY]
 
 
 @pytest.fixture(autouse=True)
@@ -64,21 +59,18 @@ class RepairAdapter(MockDevAdapter):
         return turn
 
 
-@pytest.mark.parametrize("policy", POLICIES)
-def test_cli_request_policy_and_model_identity(tmp_path, monkeypatch, policy):
+def test_cli_default_policy_and_model_identity(tmp_path, monkeypatch):
     base = mock_request(tmp_path).model_copy(update={"context_policy": segments.POLICY})
     captured = []
     monkeypatch.setattr(runner, "run_dev", lambda request: captured.append(request) or {})
     result = CliRunner().invoke(app, [
         "dev", "--provider", "mock", "--task", str(base.task), "--model", "mock-dev",
         "--planning-policy", "brief-v1", "--context-policy", "segmented-v1",
-        "--segment-boundary-policy", policy,
+        "--segment-boundary-policy", segments.DEFAULT_BOUNDARY_POLICY,
     ])
     assert result.exit_code == 0, result.output
-    assert captured[0].segment_boundary_policy == policy
-    assert (runner._model_hash(captured[0], None) == runner._model_hash(base, None)) == (
-        policy == segments.DEFAULT_BOUNDARY_POLICY
-    )
+    assert captured[0].segment_boundary_policy == segments.DEFAULT_BOUNDARY_POLICY
+    assert runner._model_hash(captured[0], None) == runner._model_hash(base, None)
     default = segments.contract()
     assert default["boundary"] == "major-result-next-valid-decision-completed-batch-or-size-v1"
     treatment = segments.contract(segments.SIZE_ONLY_BOUNDARY_POLICY)
@@ -89,7 +81,7 @@ def test_cli_request_policy_and_model_identity(tmp_path, monkeypatch, policy):
 
 @pytest.mark.parametrize("context,policy", [
     ("append-v1", "size-only-v1"), ("native-window-v1", "size-only-v1"),
-    ("segmented-v1", "unknown"),
+    ("segmented-v1", "size-only-v1"), ("segmented-v1", "unknown"),
 ])
 def test_invalid_policy_rejects_before_run(tmp_path, monkeypatch, context, policy):
     def forbidden(*args, **kwargs):
@@ -105,12 +97,11 @@ def test_invalid_policy_rejects_before_run(tmp_path, monkeypatch, context, polic
     assert result.exit_code != 0
 
 
-@pytest.mark.parametrize("policy", POLICIES)
 def test_failure_read_repair_preserves_native_history_and_current_public_state(
-    tmp_path, monkeypatch, policy,
+    tmp_path, monkeypatch,
 ):
     request, inputs, counted, views = configured(
-        monkeypatch, tmp_path, planning="brief-v1", boundary_policy=policy,
+        monkeypatch, tmp_path, planning="brief-v1",
         script=RepairAdapter("csv-quoted-newline"),
     )
     request = request.model_copy(update={"repair_recheck": True})
@@ -135,48 +126,39 @@ def test_failure_read_repair_preserves_native_history_and_current_public_state(
         views[before]["remaining_budget"]["cost"]["remaining"]
     )
     assert views[-1]["visible_check_status"][0]["status"] == "PASS"
-    if policy == segments.SIZE_ONLY_BOUNDARY_POLICY:
-        assert result["context_management"]["transition_reasons"] == ["initial"]
-        assert all(not view["segment_handoff"]["review_requested"] for view in views[1:])
-        assert "check_result" in views[before]["working_plan"]["review_request"]["reasons"]
-        assert "context_handoff" not in views[before]["working_plan"]["review_request"]["reasons"]
-        old_native = [item for item in inputs[before] if "type" in item]
-        new_native = [item for item in inputs[after] if "type" in item]
-        assert old_native and new_native[:len(old_native)] == old_native
-        assert sum(item.get("type") == "reasoning" for item in new_native) == before + 1
-    else:
-        assert views[after]["segment_handoff"]["review_requested"]
-        assert not any(item.get("type") == "reasoning" for item in inputs[after])
+    assert views[after]["segment_handoff"]["review_requested"]
+    assert not any(item.get("type") == "reasoning" for item in inputs[after])
     journal, store = records(request)
     for event in journal.events():
         if event["event_type"] == "turn_started":
             runner._load_active_model_input(event["payload"], store, context_policy=segments.POLICY)
     envelope = journal.load_envelope()
     serialized = json.loads(journal.envelope_path.read_text(encoding="utf-8"))
-    assert envelope.segment_boundary_policy == policy
-    assert ("segment_boundary_policy" in serialized) == (policy == "size-only-v1")
+    assert envelope.segment_boundary_policy == segments.DEFAULT_BOUNDARY_POLICY
+    assert "segment_boundary_policy" not in serialized
     assert DevRunEnvelope.model_validate(serialized).model_dump(mode="json") == serialized
     before_resume = journal.path.read_bytes()
     calls = len(inputs)
     resumed = request.model_copy(update={"resume_run_id": journal.run_id})
     assert runner.run_dev(resumed)["runs"][0] == result
-    with pytest.raises(ResumeContractMismatch):
-        runner.run_dev(resumed.model_copy(update={
-            "segment_boundary_policy": POLICIES[policy == POLICIES[0]],
-        }))
     assert journal.path.read_bytes() == before_resume and len(inputs) == calls
+    size_only = segments.SIZE_ONLY_BOUNDARY_POLICY
     with pytest.raises(RecoveryError, match="boundary policy changed"):
-        segments.active(journal, store, boundary_policy=POLICIES[policy == POLICIES[0]])
-    serialized["segment_boundary_policy"] = POLICIES[policy == POLICIES[0]]
+        segments.active(journal, store, boundary_policy=size_only)
+    legacy = serialized | {"segment_boundary_policy": size_only}
     with pytest.raises(ValidationError, match="boundary policy and contract differ"):
-        DevRunEnvelope.model_validate(serialized)
+        DevRunEnvelope.model_validate(legacy)
+    legacy["segment_contract"] = segments.contract(size_only)
+    historical = DevRunEnvelope.model_validate(legacy)
+    assert historical.model_dump(mode="json") == legacy
+    with pytest.raises(ResumeContractMismatch):
+        runner._validate_resume_envelope(historical, envelope)
 
 
-@pytest.mark.parametrize("policy", POLICIES)
-def test_real_mock_failure_read_repair_reaches_isolated_acceptance(tmp_path, monkeypatch, policy):
+def test_real_mock_failure_read_repair_reaches_isolated_acceptance(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "MockDevAdapter", RepairAdapter)
     request = mock_request(tmp_path).model_copy(update={
-        "context_policy": segments.POLICY, "segment_boundary_policy": policy,
+        "context_policy": segments.POLICY,
         "repair_recheck": True,
     })
     inputs = []
@@ -195,107 +177,3 @@ def test_real_mock_failure_read_repair_reaches_isolated_acceptance(tmp_path, mon
     assert any(view["current_public_failure"] for view in inputs)
     assert inputs[-1]["visible_check_status"][0]["status"] == "PASS"
     assert all(view["public_task"]["task_id"] == "csv-quoted-newline" for view in inputs)
-
-
-@pytest.mark.parametrize("limit", ["tokens", "request_bytes", "encrypted_item_bytes"])
-def test_size_only_still_rolls_over_at_size_and_preserves_correction(tmp_path, monkeypatch, limit):
-    request, inputs, counted, views = configured(
-        monkeypatch, tmp_path, boundary_policy="size-only-v1", incomplete_at=(1,),
-        oversized_at=() if limit == "tokens" else (1,),
-    )
-    if limit == "tokens":
-        count = runner.OpenAIResponsesAdapter.count_input_tokens_v2
-
-        def tokens(self, payload, **kwargs):
-            normal = count(self, payload, **kwargs)
-            return 60_001 if len(counted) == 3 else normal
-        monkeypatch.setattr(runner.OpenAIResponsesAdapter, "count_input_tokens_v2", tokens)
-    elif limit == "request_bytes":
-        monkeypatch.setattr(segments, "MAX_ENCRYPTED_ITEM_BYTES", 2_000_000)
-    else:
-        monkeypatch.setattr(segments, "MAX_REQUEST_BYTES", 3_000_000)
-    result = runner.run_dev(request)["runs"][0]
-    assert_submitted(result)
-    assert result["call_counts"]["model"] == len(inputs) == 5
-    assert len(counted) == 5 + (limit == "tokens")
-    reason = "input_tokens" if limit == "tokens" else limit
-    assert result["context_management"]["transition_reasons"] == ["initial", reason]
-    assert not any(item.get("type") == "reasoning" for item in inputs[2])
-    assert "max_output_tokens" in canonical_json(views[2]["recent_attempt_result_next_question"])
-    assert views[2]["remaining_budget"]["consecutive_protocol_corrections"] == 0
-    assert views[2]["current_diff"] == views[1]["current_diff"]
-
-
-@pytest.mark.parametrize("resource", ["bytes", "tokens"])
-def test_size_only_fresh_required_state_cannot_bypass_limits(tmp_path, monkeypatch, resource):
-    request, inputs, counted, _ = configured(monkeypatch, tmp_path, boundary_policy="size-only-v1")
-    name = "MAX_REQUEST_BYTES" if resource == "bytes" else "MAX_INPUT_TOKENS"
-    monkeypatch.setattr(segments, name, 1)
-    result = runner.run_dev(request)["runs"][0]
-    assert result["terminal"] == "LIMIT_REACHED"
-    assert not inputs and len(counted) == (resource == "tokens")
-
-
-@pytest.mark.parametrize("boundary", ["action_finished", "context_segment_started"])
-def test_size_only_resume_keeps_mutation_and_handoff_idempotent(tmp_path, monkeypatch, boundary):
-    request, inputs, counted, _ = configured(
-        monkeypatch, tmp_path, boundary_policy="size-only-v1", oversized_at=(1,),
-    )
-    _crash_journal_once(
-        monkeypatch, event_type=boundary,
-        when="before" if boundary == "action_finished" else "after",
-        predicate=lambda p: p["result"]["tool"] == "edit_files"
-        if boundary == "action_finished" else p["reason"] != "initial",
-    )
-    with pytest.raises(_SimulatedCrash):
-        runner.run_dev(request)
-    journal, store = records(request)
-    result = runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))["runs"][0]
-    assert_submitted(result)
-    assert result["accepted_mutations"] == 1
-    assert len(inputs) == len(counted) == 4
-    assert len([e for e in journal.events() if e["event_type"] == segments.EVENT]) == 2
-    segments.active(journal, store, boundary_policy="size-only-v1")
-
-
-@pytest.mark.parametrize("boundary,terminal", [
-    ("input_count_started", "COUNT_TIMEOUT_OR_UNKNOWN"),
-    ("provider_call_started", "PROVIDER_TIMEOUT_OR_UNKNOWN"),
-])
-def test_size_only_unknown_dispatch_stops_without_retry(tmp_path, monkeypatch, boundary, terminal):
-    request, inputs, counted, _ = configured(monkeypatch, tmp_path, boundary_policy="size-only-v1")
-    _crash_journal_once(monkeypatch, event_type=boundary, when="after")
-    with pytest.raises(_SimulatedCrash):
-        runner.run_dev(request)
-    journal, _ = records(request)
-    result = runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))["runs"][0]
-    assert result["terminal"] == terminal
-    assert not inputs and len(counted) == (boundary == "provider_call_started")
-
-
-def test_size_only_corrupt_continuation_cannot_hide_behind_size_reset(tmp_path, monkeypatch):
-    request, inputs, counted, _ = configured(
-        monkeypatch, tmp_path, boundary_policy="size-only-v1", oversized_at=(0,),
-    )
-    _crash_journal_once(monkeypatch, event_type="turn_decision_recorded", when="after")
-    with pytest.raises(_SimulatedCrash):
-        runner.run_dev(request)
-    journal, _ = records(request)
-    decision = next(e["payload"] for e in journal.events()
-                    if e["event_type"] == "turn_decision_recorded")
-    Path(decision["continuation_ref"]["artifact"]["path"]).write_bytes(b"corrupt")
-    result = runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))["runs"][0]
-    assert result["terminal"] == "PROVIDER_CONTINUATION_ERROR"
-    assert result["call_counts"]["tool"] == 0
-    assert len(inputs) == len(counted) == 1
-
-
-def test_size_only_incomplete_cannot_reset_correction_allowance(tmp_path, monkeypatch):
-    request, inputs, counted, _ = configured(
-        monkeypatch, tmp_path, boundary_policy="size-only-v1", incomplete_at=(0, 1),
-        oversized_at=(0, 1),
-    )
-    result = runner.run_dev(request)["runs"][0]
-    assert result["terminal"] == "INCOMPLETE_RESPONSE"
-    assert result["call_counts"]["tool"] == 0
-    assert len(inputs) == len(counted) == 2
