@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -99,7 +100,7 @@ def scenario(tmp_path, monkeypatch):
 
     monkeypatch.setattr(mini, "BashEnvironment", Environment)
     monkeypatch.setattr(mini, "check_environment", lambda *args: events.append("isolation"))
-    monkeypatch.setattr(mini.baseline, "assess_patch", assess)
+    monkeypatch.setattr(mini.evaluation, "assess_patch", assess)
 
     def execute():
         return mini.solve(req, Agent, {"model": {}, "agent": {"system_template": "UPSTREAM"}},
@@ -119,6 +120,21 @@ def test_submitted_patch_is_evaluated_only_after_solver_cleanup(scenario):
     journal = DevJournal(req.state_root, "run_dev_mini").events()
     assert [e["event_type"] for e in journal] == ["mini_evaluation_started", "mini_finished"]
     assert all(e["schema_version"] == "dev-run-v1" and not e["official"] for e in journal)
+
+
+def test_mini_import_and_operator_command_do_not_load_registered_runner():
+    subprocess.run(
+        [sys.executable, "-c", "\n".join([
+            "import sys",
+            "import patchloop.cli",
+            "from diagnostics.mini_swe import command",
+            "command([sys.executable, '-c', 'pass'])",
+            "assert 'patchloop.dev.runner' not in sys.modules",
+        ])],
+        cwd=repository_root(),
+        check=True,
+        timeout=20,
+    )
 
 
 @pytest.mark.parametrize("cleanup_fails", [False, True])
@@ -256,7 +272,7 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     monkeypatch.setattr(mini, "load_source",
                         lambda *args, **kwargs: (SimpleNamespace(git_commit="base"), tmp_path))
     monkeypatch.setattr(mini, "admission_hash", lambda path: "source-hash")
-    monkeypatch.setattr(mini.portfolio_dev20, "native_identity", lambda path: {"grader": "pinned"})
+    monkeypatch.setattr(mini.evaluation, "native_identity", lambda path: {"grader": "pinned"})
 
     def run_command(args, **kwargs):
         if args[:3] == ["docker", "image", "inspect"]:

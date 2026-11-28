@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 from collections import Counter
 from contextlib import nullcontext
@@ -12,6 +11,8 @@ from pathlib import Path
 from time import monotonic
 
 from diagnostics import probe_recheck_panel as driver
+from diagnostics.mini_swe_evaluation import HARNESS_REVISION as HARNESS_REVISION
+from diagnostics.mini_swe_evaluation import NATIVE_PYTHON, native_env, native_identity
 from diagnostics.positive_verification_panel import require, save
 from patchloop.artifacts import ArtifactStore
 from patchloop.dev import runner
@@ -29,10 +30,7 @@ BASELINE_HASHES = {
     'summary.json': 'sha256:647846ac463d7cf090395de6c37aa282b413a7debf6c12c6eaa1ae3491be7fa0',
     'preflight.json': 'sha256:dc6c987a71f9b6e497368a1b2b9509b2054469dffe9e91ac93a166b1668f4b64',
 }
-NATIVE_PYTHON = Path('C:/pt/analyses/swebench-lite-dev-preparation-20261002-v1/'
-                     'harness-venv/Scripts/python.exe')
 MODEL = 'gpt-5.4-mini-2026-03-17'
-HARNESS_REVISION = '02e7a74ffd0b707aab73d203fe87bdc7c76afc8e'
 ROW_CAP, CAP = Decimal('1.20'), Decimal('24.00')
 JOURNAL = 'run_dev_portfoliodev20'
 FROZEN_TASK = 'tasks/dev-train/portfolio-dev20/sqlfluff-1625/public.yaml'
@@ -69,6 +67,7 @@ def request(entry, state_root):
 def bindings():
     names = ('diagnostics/portfolio_dev20.py', 'diagnostics/probe_recheck_panel.py',
              'diagnostics/positive_verification_panel.py', 'diagnostics/swebench_lite_native.py',
+             'diagnostics/mini_swe_evaluation.py',
              '.agent/portfolio-v1.md')
     return {n: sha256_bytes((repository_root() / n).read_bytes()) for n in names}
 
@@ -77,31 +76,6 @@ def price():
     p = pricing_for_model(MODEL)
     return {n: str(getattr(p, n)) for n in (
         'input_per_million_usd', 'cached_input_per_million_usd', 'output_per_million_usd')}
-
-
-def native_env():
-    # Neither the credential file nor arbitrary host secrets enter evaluation.
-    allowed = {'PATH', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'PATHEXT'}
-    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
-    return {**env, 'PYTHON_DOTENV_DISABLED': '1', 'PYTHONUTF8': '1'}
-
-
-def native_identity(native_python=None):
-    script = (
-        "import hashlib,json,pathlib,swebench,importlib.metadata as m; "
-        "r=pathlib.Path(swebench.__file__).parent; "
-        "print(json.dumps({'origin':json.loads(m.distribution('swebench')"
-        ".read_text('direct_url.json')), 'files':{p.relative_to(r).as_posix():"
-        "hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(r.rglob('*.py'))}}))"
-    )
-    result = subprocess.run([str(native_python or NATIVE_PYTHON), '-c', script], check=True,
-                            capture_output=True, timeout=30, env=native_env())
-    identity = json.loads(result.stdout)
-    require(identity['origin']['vcs_info']['commit_id'] == HARNESS_REVISION,
-            'historical native harness revision changed')
-    return {'python_hash': sha256_bytes(NATIVE_PYTHON.read_bytes()),
-            'harness_revision': HARNESS_REVISION,
-            'harness_files_hash': sha256_json(identity['files'])}
 
 
 def verify_entry(entry, req, *, tracked=True):

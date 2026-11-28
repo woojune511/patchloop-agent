@@ -1,15 +1,12 @@
 # mini-SWE development starting point
 
-PatchLoop's main command, `patchloop run`, runs mini-SWE-agent with bash inside an
-isolated public container. `diagnostics/mini_swe.py` implements the single-task run.
-Registered-tool and historical comparator commands have separate entry points.
-
-Implementation: [entry point](../diagnostics/mini_swe.py),
-[adapters](../diagnostics/mini_swe_runtime.py), and
-[contract tests](../tests/test_mini_swe_single.py). Repository contributor guidance
-is not injected into solver prompts. For baseline work, read the sections through
-"Boundary and results"; the [review section](#fixed-patch-review-diagnostic) applies
-only to opt-in diagnostics.
+`patchloop run` runs mini-SWE with isolated bash. The single-task path loads no
+registered-tool runner. See the [entry point](../diagnostics/mini_swe.py),
+[adapters](../diagnostics/mini_swe_runtime.py),
+[shared evaluation](../diagnostics/mini_swe_evaluation.py), and
+[contract tests](../tests/test_mini_swe_single.py). Contributor guidance stays out
+of solver prompts. Read the [review section](#fixed-patch-review-diagnostic) only
+for opt-in diagnostics.
 
 ## Solving behavior
 

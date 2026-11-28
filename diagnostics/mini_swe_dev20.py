@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import time
 from pathlib import Path
 
 import yaml
 
 from diagnostics import current_dev20, portfolio_dev20
+from diagnostics.mini_swe_evaluation import assess_patch, task_text
 from diagnostics.mini_swe_runtime import (
     MODEL,
     PRIOR_COST_NANOS,
@@ -28,11 +28,9 @@ from patchloop.deadline import ExecutionDeadline, ExecutionDeadlineExceeded
 from patchloop.dev.state import DevJournal
 from patchloop.environment import load_exact_openai_api_key
 from patchloop.prepared_source import load_source
-from patchloop.repository import WorkspaceManager
 from patchloop.runtime import git_commit, repository_root, runtime_content_hash
 from patchloop.task_loader import load_public_task, load_task_package
 from patchloop.util import canonical_json, sha256_bytes, sha256_json
-from patchloop.verifier.policy import verify_dependencies, verify_scope, verify_test_tampering
 
 FILES = (
     "diagnostics/mini_swe_dev20.py",
@@ -80,25 +78,6 @@ def bindings(root):
             }
         )
     return {name: file_hash(path) for name, path in sorted(paths.items())}
-
-
-def task_text(public):
-    """Only the public contract is accepted by this projection function."""
-    return (
-        public.issue.title
-        + "\n\n"
-        + public.issue.description
-        + "\n\nPublic task contract (not additional bug hints):\n"
-        + canonical_json(
-            {
-                "constraints": public.constraints.model_dump(mode="json"),
-                "visible_checks": [c.model_dump(mode="json") for c in public.visible_checks],
-            }
-        )
-        + "\nThe repository is in /testbed. Dependencies are preinstalled. "
-        "Network access is disabled. Temporary reproduction files may be kept in /tmp. "
-        "Only your submitted source patch is evaluated.\n"
-    )
 
 
 def prepare(root: Path, live: Path, env_file: Path | None = None):
@@ -311,74 +290,6 @@ def preflight(root, digest):
     save(root, "preflight.json", receipt)
     DevJournal(root, JOURNAL).append("external_preflight_passed", {"receipt": sha256_json(receipt)})
     return receipt
-
-
-def assess_patch(root, row, patch, *, native_python=None):
-    """Fresh host checkout for static policy, then unchanged isolated native grader."""
-    source = Path(row["prepared_source"])
-    public = load_public_task(row["task"])
-    manager = WorkspaceManager(
-        repository_root() / "fixtures",
-        root / "policy-workspaces",
-        prepared_source=source,
-        prepared_source_hash=row["source_hash"],
-    )
-    workspace = manager.create("submitted", public.repository.url, public.repository.base_commit)
-    try:
-        manager.apply_patch(workspace, patch)
-        summary = manager.diff_summary(workspace)
-        policy = [
-            verify_scope(summary, public.constraints),
-            verify_dependencies(summary, public.constraints),
-            verify_test_tampering(summary),
-        ]  # upstream requires source-only patches
-        passed = all(result.passed for result in policy)
-    except Exception as exc:
-        return {"native": "NOT_RUN", "scope": "FAIL", "error_type": type(exc).__name__}
-    if not passed:
-        return {
-            "native": "NOT_RUN",
-            "scope": "FAIL",
-            "violations": [v for result in policy for v in result.violations],
-        }
-    prediction = {
-        "instance_id": row["instance_id"],
-        "model_name_or_path": "mini-swe-agent",
-        "model_patch": patch.read_text(encoding="utf-8"),
-    }
-    save(root, "predictions.jsonl", prediction)
-    with (root / "native.log").open("xb") as log:
-        code = subprocess.run(
-            [
-                str(native_python or portfolio_dev20.NATIVE_PYTHON),
-                "-X",
-                "utf8",
-                "-m",
-                "diagnostics.swebench_lite_native",
-                "--rows",
-                row["native_row"],
-                "--predictions",
-                str(root / "predictions.jsonl"),
-                "--output",
-                str(root / "native"),
-            ],
-            cwd=repository_root(),
-            env=portfolio_dev20.native_env(),
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            timeout=330,
-            check=False,
-        ).returncode
-    cleanup = json.loads((root / "native/cleanup.json").read_bytes())
-    require(not cleanup["remaining"], "native cleanup unconfirmed")
-    result = json.loads((root / "native/control-1.json").read_bytes())
-    require(code == 0 and result["complete"], "native evaluation failed/incomplete")
-    return {
-        "native": "PASS" if result["resolved"] else "FAIL",
-        "scope": "PASS",
-        "native_cleanup": "CONFIRMED",
-        "registered": "NOT_RUN",
-    }
 
 
 def run(root, digest):

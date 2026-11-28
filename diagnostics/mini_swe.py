@@ -15,8 +15,7 @@ from typing import Literal
 import yaml
 from pydantic import Field, model_validator
 
-from diagnostics import mini_swe_dev20 as baseline
-from diagnostics import portfolio_dev20
+from diagnostics import mini_swe_evaluation as evaluation
 from diagnostics.mini_swe_runtime import (
     FULL_MODEL,
     MODEL,
@@ -40,9 +39,8 @@ from patchloop.util import canonical_json, sha256_bytes, sha256_json
 
 RUNTIME_FILES = (
     "diagnostics/mini_swe.py",
+    "diagnostics/mini_swe_evaluation.py",
     "diagnostics/mini_swe_runtime.py",
-    "diagnostics/mini_swe_dev20.py",
-    "diagnostics/portfolio_dev20.py",
     "diagnostics/swebench_lite_native.py",
 )
 
@@ -117,7 +115,7 @@ class BashEnvironment(PublicContainer):
         try:
             outcome = capture_process(
                 args, timeout=seconds + 8, output_limit_bytes=1_000_000,
-                env=portfolio_dev20.native_env(),
+                env=evaluation.native_env(),
             )
         except BaseException:
             self.cleanup()
@@ -230,12 +228,12 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     inspection = json.loads(command(["docker", "image", "inspect", image]).stdout)[0]
     if inspection["Config"].get("Volumes"):
         raise ValueError("image-declared volumes are unsupported")
-    grader = portfolio_dev20.native_identity(request.native_python)
+    grader = evaluation.native_identity(request.native_python)
 
     root.mkdir(parents=True, exist_ok=False)
-    evaluation = root / "evaluation"
-    evaluation.mkdir()
-    native_input = evaluation / "native-row.json"
+    evaluation_dir = root / "evaluation"
+    evaluation_dir.mkdir()
+    native_input = evaluation_dir / "native-row.json"
     native_input.write_bytes(native_bytes)
     archive = root / "source.tar"
     command(["git", "-C", checkout, "archive", "--format=tar", "--output", archive,
@@ -246,7 +244,7 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
         "source_archive": str(archive), "image": inspection["Id"],
         "public_module": request.public_module, "native_row": str(native_input),
     }
-    text = baseline.task_text(public)
+    text = evaluation.task_text(public)
     (root / "task.txt").write_bytes(text.encode("utf-8"))
     _write_once(root / "config.json", config)
     manifest = {
@@ -328,8 +326,8 @@ def solve(request, Agent, config, row, text, client=None):
             env.cleanup()  # The solver is gone before any private evaluation starts.
             if result["submitted"]:
                 journal.append("mini_evaluation_started", {"patch_hash": result["patch_hash"]})
-                result.update(baseline.assess_patch(root, row, patch,
-                                                   native_python=request.native_python))
+                result.update(evaluation.assess_patch(root, row, patch,
+                                                      native_python=request.native_python))
         except ExecutionDeadlineExceeded:
             result["terminal"] = "SolverDeadline"
         except Exception as exc:

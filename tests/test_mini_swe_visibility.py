@@ -121,7 +121,7 @@ def test_design_artifacts_freeze_before_both_replays_and_uncertainty_stops(
     monkeypatch.setattr(review, "FrozenEnvironment", Environment)
     monkeypatch.setattr(review, "assess_probe", replay)
     monkeypatch.setattr(review.mini, "check_environment", lambda *args: None)
-    monkeypatch.setattr(review.mini.baseline, "assess_patch", native)
+    monkeypatch.setattr(review.mini.evaluation, "assess_patch", native)
     result = review.solve(req, Agent, {"model": {}, "agent": {}},
                           {"instance_id": "public-task"}, "PUBLIC TASK")
     success = outcome in ("submitted", "call_limit")

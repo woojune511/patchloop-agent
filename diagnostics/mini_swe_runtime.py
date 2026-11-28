@@ -12,6 +12,7 @@ from contextlib import contextmanager, suppress
 from decimal import Decimal
 from pathlib import Path
 
+from diagnostics.mini_swe_evaluation import native_env
 from patchloop.agent.model import OpenAIResponsesAdapter
 from patchloop.agent.usage_diagnostics import provider_usage_evidence, usage_token_value
 from patchloop.artifacts import ArtifactStore
@@ -36,8 +37,6 @@ class OperationalStop(RuntimeError):
 
 def command(args, *, timeout=60, merge=False, **kwargs):
     # Never inherit provider credentials into Docker, Git, or evaluator processes.
-    from diagnostics.portfolio_dev20 import native_env
-
     return subprocess.run(
         list(map(str, args)),
         check=True,
