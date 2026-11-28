@@ -1,0 +1,23 @@
+# Mini-SWE checked submission
+
+Set `check_on_submit` to true in a single-task request with registered
+`visible_checks`. The solver has `bash(command)` and `submit()` and uses the
+upstream linear history with a short solving prompt. Call `submit()` alone.
+Keep scratch files in `/tmp` and stage intended new source files with `git add -N`.
+In mock mode, use `{"name":"submit"}` in `mock_commands` for a scripted tool call.
+
+The operator captures the patch against the initial source and streams its exact
+bytes to a fresh public container. It applies the patch, validates scope and test
+policy, prepares the project, and runs all registered public checks at `/workspace`
+with their declared environment, working directory and exit codes. Submission uses
+an action slot and shares the solving deadline. Confirm container cleanup before
+returning feedback or submitting the tested bytes. The journal records the candidate
+patch hash and public check results when checks complete.
+
+Failures return check IDs and bounded command output. A timeout with usable output
+can also return feedback after confirmed cleanup. Unavailable infrastructure or
+uncertain execution or cleanup stops the run. The independent native evaluator runs
+after submission and solver cleanup.
+
+Bash and check observations label omitted output and retain the bounded capture in
+the external artifact store.

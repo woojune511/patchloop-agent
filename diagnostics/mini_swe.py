@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
+import shlex
 import subprocess
 import time
 from contextlib import nullcontext
@@ -25,17 +27,20 @@ from diagnostics.mini_swe_runtime import (
     PublicContainer,
     command,
     load_upstream,
+    parse_actions,
 )
 from patchloop.artifacts import ArtifactStore
-from patchloop.contracts import StrictModel
+from patchloop.contracts import RegisteredCheck, StrictModel
 from patchloop.deadline import ExecutionDeadline, ExecutionDeadlineExceeded
 from patchloop.dev.state import DevJournal
 from patchloop.environment import load_exact_openai_api_key
 from patchloop.prepared_source import admission_hash, load_source
+from patchloop.repository import DiffSummary, _parse_numstat
 from patchloop.runtime import git_commit, repository_root, runtime_content_hash
 from patchloop.sandbox.capture import capture_process
 from patchloop.task_loader import load_public_task, load_task_package
 from patchloop.util import canonical_json, sha256_bytes, sha256_json
+from patchloop.verifier.policy import verify_dependencies, verify_scope, verify_test_tampering
 
 RUNTIME_FILES = (
     "diagnostics/mini_swe.py",
@@ -61,6 +66,19 @@ ASSUMPTION_REVIEW = (
     "Keep the review focused on the actual changes."
 )
 
+CHECKED_SUBMISSION_TASK = """{{task}}
+
+Use bash to inspect, edit, and run any checks you need. Keep temporary files in /tmp.
+Edit source files in /testbed. Stage any intended new source file with git add -N.
+When you judge the issue resolved, call submit() on its own. It checks your current
+patch against all required public checks in a clean environment. If a check fails,
+use the returned result to continue working and call submit() again when ready.
+"""
+
+
+class MockSubmit(StrictModel):
+    name: Literal["submit"]
+
 
 class MiniRequest(StrictModel):
     """Explicit inputs for one fresh solve; no inherited allocation or resume."""
@@ -81,7 +99,8 @@ class MiniRequest(StrictModel):
     max_actions: int = Field(default=100, ge=1)
     solver_seconds: int = Field(default=1470, ge=1, le=3600)
     review: Literal["none", "branch-contract", "assumption-falsification"] = "none"
-    mock_commands: list[str] | None = None
+    check_on_submit: bool = False
+    mock_commands: list[str | MockSubmit] | None = None
 
     @model_validator(mode="after")
     def provider_inputs(self):
@@ -92,6 +111,10 @@ class MiniRequest(StrictModel):
                 raise ValueError("live solves cannot contain scripted commands")
         elif not self.mock_commands or self.env_file is not None or self.max_cost_usd is not None:
             raise ValueError("mock runs require commands and cannot use credentials or a paid cap")
+        if not self.check_on_submit and any(
+            isinstance(item, MockSubmit) for item in self.mock_commands or ()
+        ):
+            raise ValueError("scripted submit calls require check_on_submit")
         return self
 
 
@@ -104,8 +127,11 @@ class BashEnvironment(PublicContainer):
     """The existing isolated container, with bounded host-side output capture."""
 
     def operator_command(self, script, *, timeout=60):
+        return self.capture_command(script, timeout=timeout)
+
+    def capture_command(self, script, *, timeout, output_limit=1_000_000, check_output=True):
         seconds = max(1, int(self.deadline.bounded_timeout(timeout)))
-        args = ["docker", "exec", "-w", "/testbed"]
+        args = ["docker", "exec", "-w", self.workdir]
         if user := getattr(self, "execution_user", None):
             args.extend(["--user", user])
         for key, value in self.env.items():
@@ -114,15 +140,17 @@ class BashEnvironment(PublicContainer):
 
         try:
             outcome = capture_process(
-                args, timeout=seconds + 8, output_limit_bytes=1_000_000,
+                args, timeout=seconds + 8, output_limit_bytes=output_limit,
                 env=evaluation.native_env(),
             )
         except BaseException:
             self.cleanup()
             raise
-        if outcome.timed_out or outcome.cleanup_failed or outcome.truncated:
+        if outcome.timed_out or outcome.cleanup_failed or (check_output and outcome.truncated):
             self.cleanup()
             raise OperationalStop("shell timeout, output limit, or cleanup uncertainty")
+        if not check_output:
+            return outcome
         output = (outcome.stdout + outcome.stderr).encode("utf-8")
         if outcome.exit_code:
             raise subprocess.CalledProcessError(outcome.exit_code, args, output=output)
@@ -132,8 +160,9 @@ class BashEnvironment(PublicContainer):
 class ScriptedModel:
     """Provider-free plumbing check. Its commands are not a model-generated repair."""
 
-    def __init__(self, config, commands):
+    def __init__(self, config, commands, *, check_on_submit=False):
         self.config, self.commands = config, iter(commands)
+        self.check_on_submit = check_on_submit
         self.calls = 0
         self.uncertain = False
 
@@ -144,9 +173,22 @@ class ScriptedModel:
         if script is None:
             raise LimitsExceeded({"role": "exit", "extra": {"exit_status": "ScriptExhausted"}})
         self.calls += 1
+        call_id = f"mock_{self.calls}"
+        if self.check_on_submit:
+            name, args = ("submit", {}) if isinstance(script, MockSubmit) else (
+                "bash", {"command": script},
+            )
+            call = {
+                "type": "function_call", "call_id": call_id,
+                "name": name, "arguments": json.dumps(args),
+            }
+            actions = parse_actions(
+                [call], template=self.config["format_error_template"], check_on_submit=True,
+            )
+            return {"object": "response", "output": [call], "extra": {"actions": actions}}
         return {
             "role": "assistant", "content": "",
-            "extra": {"actions": [{"command": script, "tool_call_id": f"mock_{self.calls}"}]},
+            "extra": {"actions": [{"command": script, "tool_call_id": call_id}]},
         }
 
     def get_template_vars(self, **kwargs):
@@ -171,6 +213,8 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
         raise ValueError("mini development accepts checked-in dev-train tasks only")
     if request.model not in (MODEL, FULL_MODEL):
         raise ValueError("unsupported exact model snapshot")
+    if request.check_on_submit and (not public.visible_checks or instance_template is not None):
+        raise ValueError("checked submission requires a solving task with registered public checks")
     if request.provider == "openai":
         # A fresh exact request supplies scope; old authorization files are never consulted.
         load_exact_openai_api_key(request.env_file)
@@ -202,7 +246,9 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     config["model"].update(model_name=request.model, model_kwargs={"reasoning_effort": "xhigh"})
     if instance_template is not None:
         config["agent"]["instance_template"] = instance_template
-    elif request.review != "none":
+    elif request.check_on_submit:
+        config["agent"]["instance_template"] = CHECKED_SUBMISSION_TASK
+    if instance_template is None and request.review != "none":
         instruction = (BRANCH_CONTRACT_REVIEW if request.review == "branch-contract"
                        else ASSUMPTION_REVIEW)
         config["agent"]["instance_template"] += "\n\n" + instruction
@@ -244,6 +290,8 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
         "source_archive": str(archive), "image": inspection["Id"],
         "public_module": request.public_module, "native_row": str(native_input),
     }
+    if request.check_on_submit:
+        row["public_task"] = public
     text = evaluation.task_text(public)
     (root / "task.txt").write_bytes(text.encode("utf-8"))
     _write_once(root / "config.json", config)
@@ -281,7 +329,7 @@ def check_environment(env, root):
         raise OperationalStop("public container isolation differs from the requested configuration")
     env.operator_command(
         "test ! -e /root/eval.sh && test ! -e /eval.sh && test ! -e /patch.diff && "
-        "test ! -e /.patchloop-hidden && test ! -e /testbed/.patchloop-hidden && "
+        f"test ! -e /.patchloop-hidden && test ! -e {env.workdir}/.patchloop-hidden && "
         "test ! -e /var/run/docker.sock && "
         'test "$(git rev-list --count HEAD)" = 1 && test -z "$(git remote)"'
     )
@@ -290,15 +338,158 @@ def check_environment(env, root):
                                            {"inspection_hash": artifact.content_hash})
 
 
+class PublicCheckEnvironment(BashEnvironment):
+    """Use registered checks' /workspace contract with only the public base and patch."""
+
+    workdir = "/workspace"
+    prepare_metadata_on_start = False
+
+
+class CheckedSubmissionEnvironment(BashEnvironment):
+    """Make submit a regular observation until a frozen candidate passes every public check."""
+
+    submit_from_output = False
+    submit_attempts = 0
+
+    def command_output(self, outcome):
+        artifact = self.store.put_json({"exit_code": outcome.exit_code, "stdout": outcome.stdout,
+                                        "stderr": outcome.stderr, "truncated": outcome.truncated})
+        output = outcome.stdout + outcome.stderr
+        if len(output) > 16_000:
+            output = output[:8_000] + "\n[Middle of command output omitted]\n" + output[-8_000:]
+        if outcome.truncated:
+            output += "\n[Command output exceeded the capture limit]"
+        return output, artifact.content_hash
+
+    def observe_command(self, script):
+        outcome = self.capture_command(script, timeout=60, check_output=False)
+        if outcome.exit_code in (124, 137):
+            raise OperationalStop("shell timeout; terminate container")
+        output, output_hash = self.command_output(outcome)
+        return {"returncode": outcome.exit_code, "output": output, "exception_info": "",
+                "extra": {"raw_output_hash": output_hash}}
+
+    def execute(self, action, cwd=""):
+        from minisweagent.exceptions import Submitted
+
+        if action.get("name") != "submit":
+            return super().execute(action, cwd)
+        identity = self.start_action(action, "submit")
+        self.submit_attempts += 1
+        output, patch = self.check_submission()
+        self.finish_action(identity, output)
+        if output["returncode"] == 0:
+            raise Submitted({
+                "role": "exit", "content": patch,
+                "extra": {"exit_status": "Submitted", "submission": patch},
+            })
+        return output
+
+    def check_submission(self):
+        public = self.row["public_task"]
+        try:
+            base = shlex.quote(self.base_revision)
+            capture = self.operator_command(
+                'set -e -o pipefail; untracked=$(git ls-files --others --exclude-standard); '
+                'if [ -n "$untracked" ]; then printf "Untracked files:\\n%s\\n" "$untracked" >&2; '
+                'exit 1; fi; '
+                f"git diff --binary --no-renames --no-ext-diff --no-textconv {base} -- | base64 -w0"
+            )
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode in (124, 137):
+                raise OperationalStop("could not capture the submission patch") from exc
+            return {"returncode": exc.returncode, "output": exc.stdout.decode("utf-8", "replace"),
+                    "exception_info": "Could not capture the submission patch."}, ""
+        patch_bytes = base64.b64decode(capture.stdout, validate=True)
+        if not patch_bytes:
+            return {"returncode": 1, "output": "No changes to submit.", "exception_info": ""}, ""
+        patch = patch_bytes.decode("utf-8")
+        artifact = self.store.put_bytes(patch_bytes, media_type="text/x-diff")
+        env = PublicCheckEnvironment(
+            self.row, self.root, self.deadline,
+            lifetime_seconds=int(self.deadline.remaining_seconds()) + 30,
+        )
+        try:
+            check_environment(env, self.root)
+            command(
+                ["docker", "exec", "-i", env.name, "bash", "-c", "cat > /tmp/submission.patch"],
+                input=patch_bytes, timeout=self.deadline.bounded_timeout(30),
+            )
+            try:
+                env.operator_command(
+                    "git apply --index /tmp/submission.patch && rm /tmp/submission.patch"
+                )
+                stat = env.operator_command("git diff --cached --numstat --no-renames -z")
+                paths, added, deleted = _parse_numstat(stat.stdout.decode())
+                summary = DiffSummary(paths, added, deleted, patch, [])
+                violations = [v for policy in (
+                    verify_scope(summary, public.constraints),
+                    verify_dependencies(summary, public.constraints),
+                    verify_test_tampering(summary),
+                ) for v in policy.violations]
+                if violations:
+                    return {"returncode": 1, "output": "\n".join(violations), "exception_info": "",
+                            "extra": {"patch_hash": artifact.content_hash}}, patch
+                env.prepare_metadata()
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode in (124, 137):
+                    raise OperationalStop("submission setup did not complete") from exc
+                return {
+                    "returncode": exc.returncode, "output": exc.stdout.decode("utf-8", "replace"),
+                    "exception_info": "Patch application or project setup failed.",
+                    "extra": {"patch_hash": artifact.content_hash},
+                }, patch
+            results = [self.run_public_check(env, check) for check in public.visible_checks]
+        finally:
+            env.cleanup()
+
+        passed = all(result["passed"] for result in results)
+        status_lines = [
+            f"{result['check_id']}: {result['status']} (exit {result['exit_code']})"
+            for result in results
+        ]
+        details = "\n\n".join(
+            f"{result['check_id']}:\n{result['output']}"
+            for result in results if not result["passed"]
+        )
+        return {
+            "returncode": int(not passed), "output": "\n".join(status_lines) + "\n\n" + details,
+            "exception_info": "",
+            "extra": {"patch_hash": artifact.content_hash, "checks": results},
+        }, patch
+
+    def run_public_check(self, env, check: RegisteredCheck):
+        variables = [f"{key}={value}" for key, value in check.environment.items()]
+        launch = shlex.join(["env", "--", *variables, *check.command])
+        script = f"cd -- {shlex.quote(check.working_directory)} && {launch}"
+        outcome = env.capture_command(
+            script, timeout=check.timeout_seconds,
+            output_limit=min(check.output_limit_bytes, 1_000_000), check_output=False,
+        )
+        code = outcome.exit_code
+        if code in (*check.infrastructure_exit_codes, 125, 126, 127, 137):
+            raise OperationalStop(f"public check {check.id} could not be completed (exit {code})")
+        if code == 124 and not (outcome.stdout.strip() or outcome.stderr.strip()):
+            raise OperationalStop(f"public check {check.id} timed out without a usable observation")
+        passed = code != 124 and code in check.expected_exit_codes
+        output, output_hash = self.command_output(outcome)
+        return {"check_id": check.id, "passed": passed, "exit_code": code,
+                "status": "PASS" if passed else ("TIMEOUT" if code == 124 else "FAIL"),
+                "output_hash": output_hash, "output": output}
+
+
 def solve(request, Agent, config, row, text, client=None):
     root = request.state_root.resolve()
     journal = DevJournal(root, "run_dev_mini")
     started = time.monotonic()
     deadline = ExecutionDeadline.from_remaining(request.solver_seconds)
-    model = (ScriptedModel(config["model"], request.mock_commands)
-             if request.provider == "mock" else
-             CountedModel(client, config["model"], root, deadline, model=request.model,
-                          cap_usd=request.max_cost_usd, max_calls=request.max_model_calls))
+    if request.provider == "mock":
+        model = ScriptedModel(config["model"], request.mock_commands,
+                              check_on_submit=request.check_on_submit)
+    else:
+        model = CountedModel(client, config["model"], root, deadline, model=request.model,
+                             cap_usd=request.max_cost_usd, max_calls=request.max_model_calls,
+                             check_on_submit=request.check_on_submit)
     env = agent = None
     result = {
         "official": False, "claim_eligible": False, "provider": request.provider,
@@ -308,9 +499,15 @@ def solve(request, Agent, config, row, text, client=None):
     }
     with journal.execution_lock():
         try:
-            env = BashEnvironment(row, root, deadline, max_actions=request.max_actions,
-                                  lifetime_seconds=request.solver_seconds + 30)
+            environment = (
+                CheckedSubmissionEnvironment if request.check_on_submit else BashEnvironment
+            )
+            env = environment(row, root, deadline, max_actions=request.max_actions,
+                              lifetime_seconds=request.solver_seconds + 30)
             check_environment(env, root)
+            if request.check_on_submit:
+                revision = env.operator_command("git rev-parse HEAD")
+                env.base_revision = revision.stdout.decode().strip()
             agent = Agent(model, env, **config["agent"])
             answer = agent.run(text)
             result["terminal"] = answer.get("exit_status")
@@ -348,6 +545,9 @@ def solve(request, Agent, config, row, text, client=None):
                 billing_known=not model.uncertain, shell_actions=env.actions if env else 0,
                 elapsed_seconds=time.monotonic() - started,
             )
+            if request.check_on_submit:
+                result["submit_attempts"] = env.submit_attempts if env else 0
+                result["shell_actions"] -= result["submit_attempts"]
             result["stop"] |= model.uncertain
             _write_once(root / "result.json", result)
             journal.append("mini_finished", result)

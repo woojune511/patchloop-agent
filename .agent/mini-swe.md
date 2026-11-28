@@ -13,10 +13,10 @@ for opt-in diagnostics.
 Use upstream v2.4.6, revision `a83fcae82d2a08f0ee0c688f9d137b3566c097f8`.
 DefaultAgent, Responses action parser and observation/error templates stay unchanged.
 With the default `review=none`, upstream system/instance prompts also stay unchanged.
-Context is a linear history; there is no
+The default uses linear history and the upstream submission marker, with no
 PatchLoop plan, managed memory, edit-count limit, observed-anchor gate, mandatory
-public-check gate or forced submission. Upstream still requests source-only patches
-and recommends reproduction and testing.
+public-check gate or forced submission. Upstream requests source-only patches and
+recommends reproduction and testing.
 
 The first baseline keeps the already measured upstream revision. Upgrading it is
 a separate configuration change, not an implicit part of restarting development.
@@ -52,6 +52,7 @@ manifest, allocation or machine-specific path is automatically selected.
   and the desired response ceiling remains 25,000 tokens.
 - `repeat`: 1. `max_model_calls`: 40, `max_actions`: 100, `solver_seconds`: 1470
   by default. These are resource limits, not a live allocation.
+- `check_on_submit`: false by default. See [checked submission](mini-submit.md).
 - `review`: `none` (default), `branch-contract`, or `assumption-falsification`.
   Both experimental alternatives append one fixed instruction to the initial instance
   prompt, retained in linear history. The first requests a counterexample for an

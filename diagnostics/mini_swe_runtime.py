@@ -29,6 +29,13 @@ UPSTREAM_REVISION = "a83fcae82d2a08f0ee0c688f9d137b3566c097f8"
 PRIOR_COST_NANOS = 2403000
 ROW_CAP = (Decimal("24") - Decimal(PRIOR_COST_NANOS) / Decimal(10**9)) / 20
 SOLVER_SECONDS = 1470
+SUBMIT_TOOL = {
+    "type": "function",
+    "name": "submit",
+    "description": "Run all required public checks and submit the current patch if they pass.",
+    "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    "strict": True,
+}
 
 
 class OperationalStop(RuntimeError):
@@ -78,6 +85,26 @@ def flatten_messages(messages):
     ]
 
 
+def parse_actions(output, *, template, template_vars=None, check_on_submit=False):
+    from minisweagent.exceptions import FormatError
+    from minisweagent.models.utils.actions_toolcall_response import parse_toolcall_actions_response
+
+    if check_on_submit:
+        calls = [item for item in output if item.get("type") == "function_call"]
+        if any(call.get("name") == "submit" for call in calls):
+            call = calls[0]
+            if (len(calls) == 1 and call.get("call_id")
+                    and "".join((call.get("arguments") or "").split()) == "{}"):
+                return [{"name": "submit", "tool_call_id": call["call_id"]}]
+            raise FormatError({
+                "role": "user",
+                "content": "Call submit() alone and without arguments.", "extra": {},
+            })
+    return parse_toolcall_actions_response(
+        output, format_error_template=template, template_kwargs=template_vars,
+    )
+
+
 def provider_error_metadata(exc):
     """Retain error location without copying bodies, headers or request contents."""
     result = {"error_type": type(exc).__name__}
@@ -105,8 +132,9 @@ class CountedModel:
     def __init__(
         self, client, config, root: Path, deadline: ExecutionDeadline, *,
         cap_usd=ROW_CAP, max_calls=40, max_input_tokens=None, model=MODEL,
-        stop_event=None, admission_lock=None,
+        stop_event=None, admission_lock=None, check_on_submit=False,
     ):
+        self.check_on_submit = check_on_submit
         if client.max_retries != 0:
             raise ValueError("zero SDK retries required")
         if model not in (MODEL, FULL_MODEL):
@@ -236,14 +264,16 @@ class CountedModel:
         from minisweagent.models.utils.actions_toolcall_response import (
             BASH_TOOL_RESPONSE_API,
             finish_reason_from_responses_api,
-            parse_toolcall_actions_response,
         )
 
         self._check_stop()
+        tools = [BASH_TOOL_RESPONSE_API]
+        if self.check_on_submit:
+            tools.append(SUBMIT_TOOL)
         request = {
             "model": self.model,
             "input": flatten_messages(messages),
-            "tools": [BASH_TOOL_RESPONSE_API],
+            "tools": tools,
             "reasoning": {"effort": "xhigh"},
             "parallel_tool_calls": True,
             "truncation": "disabled",
@@ -292,10 +322,11 @@ class CountedModel:
         self.uncertain = False
         extra = {"cost": cost / 1e9, "timestamp": time.time()}
         try:
-            actions = parse_toolcall_actions_response(
-                response.output,
-                format_error_template=self.config["format_error_template"],
-                template_kwargs={"finish_reason": finish_reason_from_responses_api(response)},
+            actions = parse_actions(
+                raw["output"] if self.check_on_submit else response.output,
+                template=self.config["format_error_template"],
+                template_vars={"finish_reason": finish_reason_from_responses_api(response)},
+                check_on_submit=self.check_on_submit,
             )
         except FormatError as exc:
             exc.messages[0]["extra"].update(extra | {"response": raw})
@@ -308,6 +339,10 @@ class CountedModel:
 
 class PublicContainer:
     """Bash only in an offline, read-only-root container with no host mounts."""
+
+    workdir = "/testbed"
+    prepare_metadata_on_start = True
+    submit_from_output = True
 
     def __init__(
         self, row, root: Path, deadline: ExecutionDeadline, *,
@@ -326,7 +361,7 @@ class PublicContainer:
         self.closed = False
         self.env = {
             "PATH": "/opt/miniconda3/envs/testbed/bin:/usr/local/bin:/usr/bin:/bin",
-            "PYTHONPATH": "/testbed/src:/testbed",
+            "PYTHONPATH": f"{self.workdir}/src:{self.workdir}",
             "HOME": "/tmp",
             "PAGER": "cat",
             "MANPAGER": "cat",
@@ -349,10 +384,10 @@ class PublicContainer:
             "--cpus=2",
             "--pids-limit=128",
             "--tmpfs",
-            "/testbed:rw,exec,size=768m",
+            f"{self.workdir}:rw,exec,size=768m",
             "--tmpfs",
             "/tmp:rw,exec,size=768m",
-            "--workdir=/testbed",
+            f"--workdir={self.workdir}",
             "--entrypoint=sleep",
             row["image"],
             str(lifetime_seconds),
@@ -361,28 +396,30 @@ class PublicContainer:
         try:
             command(args, timeout=deadline.bounded_timeout(60))
             command(
-                ["docker", "exec", "-i", self.name, "tar", "-xf", "-", "-C", "/testbed"],
+                ["docker", "exec", "-i", self.name, "tar", "-xf", "-", "-C", self.workdir],
                 input=Path(row["source_archive"]).read_bytes(),
                 timeout=deadline.bounded_timeout(60),
             )
             setup = (
-                "git init -q /testbed && git config user.name Benchmark && "
+                "git init -q . && git config user.name Benchmark && "
                 "git config user.email benchmark@localhost && git add -A && "
                 "git commit -qm base"
             )
             self.operator_command(setup, timeout=60)
-            # Masking /testbed also removes editable package metadata. A successful
-            # import alone does not establish plugin entrypoint/config availability.
-            self.operator_command(
-                "python -c " + shlex.quote(metadata_setup(row["public_module"])), timeout=60
-            )
+            if self.prepare_metadata_on_start:
+                self.prepare_metadata()
             self.journal.append("external_container_ready", {"name": self.name})
         except BaseException:
             self.cleanup()
             raise
 
+    def prepare_metadata(self):
+        # Masking the workspace removes editable metadata used for plugin discovery.
+        script = metadata_setup(self.row["public_module"])
+        return self.operator_command("python -c " + shlex.quote(script))
+
     def operator_command(self, script, *, timeout=60):
-        args = ["docker", "exec", "-w", "/testbed"]
+        args = ["docker", "exec", "-w", self.workdir]
         for key, value in self.env.items():
             args.extend(["-e", f"{key}={value}"])
         # timeout runs inside the container: killing docker.exe alone leaves bash alive.
@@ -390,18 +427,26 @@ class PublicContainer:
         args.extend([self.name, "timeout", "-k", "2", str(seconds), "bash", "-c", script])
         return command(args, timeout=seconds + 8, merge=True)
 
-    def execute(self, action, cwd=""):
-        from minisweagent.exceptions import LimitsExceeded, Submitted
+    def start_action(self, action, tool):
+        from minisweagent.exceptions import LimitsExceeded
 
         if self.actions >= self.max_actions:
             raise LimitsExceeded({"role": "exit", "extra": {"exit_status": "ActionLimit"}})
         self.deadline.check()
         self.actions += 1
-        identity = {"action_id": f"bash_{self.actions}", "input_hash": sha256_json(action)}
+        identity = {"action_id": f"{tool}_{self.actions}", "input_hash": sha256_json(action)}
         self.journal.append("external_action_started", identity | {"action": action})
+        return identity
+
+    def finish_action(self, identity, output):
+        self.journal.append("external_action_finished", identity | {
+            "output_hash": self.store.put_json(output).content_hash,
+        })
+
+    def observe_command(self, script):
         try:
-            result = self.operator_command(action["command"])
-            output = {
+            result = self.operator_command(script)
+            return {
                 "returncode": 0,
                 "output": result.stdout.decode("utf-8", "replace"),
                 "exception_info": "",
@@ -409,21 +454,20 @@ class PublicContainer:
         except subprocess.CalledProcessError as exc:
             if exc.returncode in (124, 137):
                 raise OperationalStop("shell timeout; terminate container") from exc
-            output = {
+            return {
                 "returncode": exc.returncode,
                 "output": exc.stdout.decode("utf-8", "replace"),
                 "exception_info": "",
             }
-        self.journal.append(
-            "external_action_finished",
-            identity
-            | {
-                "output_hash": self.store.put_json(output).content_hash,
-            },
-        )
+    def execute(self, action, cwd=""):
+        from minisweagent.exceptions import Submitted
+
+        identity = self.start_action(action, "bash")
+        output = self.observe_command(action["command"])
+        self.finish_action(identity, output)
         lines = output["output"].lstrip().splitlines(keepends=True)
         if (
-            lines
+            self.submit_from_output and lines
             and lines[0].strip() == "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"
             and output["returncode"] == 0
         ):
@@ -437,7 +481,7 @@ class PublicContainer:
         return output
 
     def get_template_vars(self, **kwargs):
-        return {"cwd": "/testbed", "timeout": 60, "env": self.env}
+        return {"cwd": self.workdir, "timeout": 60, "env": self.env}
 
     def serialize(self):
         return {"info": {"config": {"environment": self.get_template_vars()}}}

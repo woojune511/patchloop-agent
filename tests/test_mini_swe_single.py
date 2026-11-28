@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 import sys
@@ -15,6 +16,7 @@ from typer.testing import CliRunner
 
 from diagnostics import mini_swe as mini
 from diagnostics import mini_swe_review as fixed_review
+from patchloop.artifacts import ArtifactStore
 from patchloop.cli import app
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev.state import DevJournal
@@ -47,6 +49,7 @@ def request(tmp_path, **overrides):
     {"env_file": "key"},
     {"repeat": 2},
     {"max_model_calls": 0},
+    {"mock_commands": [{"name": "submit"}]},
 ])
 def test_scope_cannot_inherit_a_paid_allocation_or_mix_scripts_and_live(tmp_path, overrides):
     with pytest.raises(ValidationError):
@@ -228,6 +231,103 @@ def test_failed_public_command_is_an_observation_not_an_automatic_retry(shell):
         env.operator_command("pytest")
     capture.assert_called_once()
     env.cleanup.assert_not_called()
+
+
+def test_checked_submit_rechecks_new_patch_and_preserves_failure_feedback(tmp_path, monkeypatch):
+    class Submitted(Exception):
+        pass
+
+    monkeypatch.setitem(sys.modules, "minisweagent.exceptions", SimpleNamespace(
+        Submitted=Submitted, LimitsExceeded=AssertionError,
+    ))
+    env = object.__new__(mini.CheckedSubmissionEnvironment)
+    env.actions, env.max_actions = 0, 4
+    env.root, env.base_revision = tmp_path, "base"
+    env.deadline = ExecutionDeadline.from_remaining(60)
+    env.row = {"public_task": load_public_task(request(tmp_path).task)}
+    env.store = ArtifactStore(tmp_path / "artifacts")
+    env.journal = DevJournal(tmp_path, "run_dev_minienvironment")
+    patches = [b"first candidate\n", b"corrected candidate\n"]
+    env.capture_command = Mock(return_value=SimpleNamespace(
+        exit_code=0, stdout="COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\nbypass\n",
+        stderr="", truncated=False,
+    ))
+    env.operator_command = Mock(side_effect=[
+        SimpleNamespace(stdout=base64.b64encode(patch)) for patch in patches
+    ])
+    statuses = iter([1, 0])
+    checkers = []
+
+    def make_checker(row, root, deadline, **kwargs):
+        code = next(statuses)
+        checker = Mock(name=f"checker_{len(checkers)}")
+        checker.name = f"public-{len(checkers)}"
+        checker.operator_command.return_value = SimpleNamespace(
+            stdout=b"1\t0\tsrc/marshmallow/schema.py\0",
+        )
+        checker.capture_command.return_value = SimpleNamespace(
+            exit_code=code, stdout="test_example: expected 0, got 2" if code else "1 passed",
+            stderr="", truncated=False,
+        )
+        checkers.append(checker)
+        return checker
+
+    transfer = Mock()
+    monkeypatch.setattr(mini, "PublicCheckEnvironment", make_checker)
+    monkeypatch.setattr(mini, "check_environment", Mock())
+    monkeypatch.setattr(mini, "command", transfer)
+
+    assert env.execute({"command": "command producing the old marker"})["returncode"] == 0
+    first = env.execute({"name": "submit", "tool_call_id": "first"})
+    assert first["returncode"] == 1 and "test_example: expected 0, got 2" in first["output"]
+    assert first["extra"]["patch_hash"] == mini.sha256_bytes(patches[0])
+    checkers[0].cleanup.assert_called_once()
+    with pytest.raises(Submitted) as completed:
+        env.execute({"name": "submit", "tool_call_id": "second"})
+    assert completed.value.args[0]["extra"]["submission"].encode() == patches[1]
+    checkers[1].cleanup.assert_called_once()
+    assert [call.kwargs["input"] for call in transfer.call_args_list] == patches
+    assert checkers[0] is not checkers[1]
+    assert env.actions == 3 and env.submit_attempts == 2
+    assert [event["event_type"] for event in env.journal.events()] == [
+        "external_action_started", "external_action_finished",
+    ] * 3
+
+
+@pytest.mark.parametrize(("exit_code", "stdout", "expected"), [
+    (124, "test_example started", "TIMEOUT"),
+    (124, "", None),
+    (127, "missing test program", None),
+])
+def test_checked_submit_distinguishes_timeout_feedback_and_infrastructure(
+    tmp_path, exit_code, stdout, expected,
+):
+    env = object.__new__(mini.CheckedSubmissionEnvironment)
+    env.store = ArtifactStore(tmp_path / "artifacts")
+    checker = Mock()
+    checker.capture_command.return_value = SimpleNamespace(
+        exit_code=exit_code, stdout=stdout, stderr="", truncated=False,
+    )
+    check = load_public_task(request(tmp_path).task).visible_checks[0]
+    if expected is None:
+        with pytest.raises(mini.OperationalStop):
+            env.run_public_check(checker, check)
+    else:
+        result = env.run_public_check(checker, check)
+        assert result["status"] == expected and not result["passed"] and result["output"] == stdout
+
+
+def test_checked_bash_labels_omitted_output_in_the_observation(tmp_path):
+    env = object.__new__(mini.CheckedSubmissionEnvironment)
+    env.store = ArtifactStore(tmp_path / "artifacts")
+    env.capture_command = Mock(return_value=SimpleNamespace(
+        exit_code=0, stdout="start " + "x" * 20_000 + " end", stderr="", truncated=True,
+    ))
+    result = env.observe_command("verbose command")
+    assert result["returncode"] == 0
+    assert result["output"].startswith("start ") and " end" in result["output"]
+    assert "[Middle of command output omitted]" in result["output"]
+    assert "[Command output exceeded the capture limit]" in result["output"]
 
 
 @pytest.mark.parametrize("review,candidates,visibility,strategy", [
