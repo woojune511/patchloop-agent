@@ -54,11 +54,13 @@ def no_evaluation(*args, **kwargs):
 
 
 @pytest.mark.parametrize("context_policy", ["append-v1", "segmented-v1"])
+@pytest.mark.parametrize("agent_policy", ["current", "thin"])
 def test_public_cli_delivers_checked_patch_and_preserves_original(
-    request_file, monkeypatch, context_policy,
+    request_file, monkeypatch, context_policy, agent_policy,
 ):
     raw = json.loads(request_file.read_text())
     raw["context_policy"] = context_policy
+    raw["agent_policy"] = agent_policy
     request_file.write_text(json.dumps(raw))
     request = load_request(request_file)
     original_source = request.source / "mini_data_utils/csvlite.py"
@@ -105,6 +107,7 @@ def test_public_cli_delivers_checked_patch_and_preserves_original(
     assert "io.StringIO" in Path(delivery["patch"]["path"]).read_text()
     journal = DevJournal(request.state_root, run["run_id"])
     envelope = journal.load_envelope().model_dump(mode="json")
+    assert envelope.get("agent_policy", "current") == agent_policy
     assert "private_spec_hash" not in envelope and "evaluator_image_digest" not in envelope
     assert not any(e["event_type"] == "evaluator_finished" for e in journal.events())
     before_events = journal.events()

@@ -200,9 +200,9 @@ def dev(
                      help="Opt-in future-call cost reservation; requires segmented-v1."),
     ] = "per-call-v1",
     agent_policy: Annotated[
-        Literal["current", "thin"],
+        Literal["current"],
         typer.Option("--agent-policy",
-                     help="Agent presentation; thin requires planning-policy none."),
+                     help="Use the current dev policy."),
     ] = "current",
     planning_policy: Annotated[
         Literal["none", "brief-v1", "brief-evidence-v1", "brief-assumption-v1",

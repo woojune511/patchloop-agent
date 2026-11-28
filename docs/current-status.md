@@ -19,6 +19,8 @@ See the [closed experiment](history/2026-11-09-hypothesis-pair-results.md).
 Fresh segmented runs use `result-or-size-v1`. The
 [size-only comparison](history/2026-11-10-sqlfluff-context-policies.md) remains
 available as historical evidence.
+Fresh registered `dev` uses `current`. Repair and diagnostics retain the
+[thin request format](../.agent/thin-policy-reference.md).
 
 ## Working baseline
 

@@ -10,6 +10,7 @@ from repair_mechanism_expectations import FROZEN_ARM
 from patchloop.agent.model import RequestedTool as ProviderCall
 from patchloop.dev.contracts import (
     DevRunRequest,
+    EvaluatedRunRequest,
     PublicTurnDecision,
     RequestedTool,
     dev_tool_surface_hash,
@@ -115,10 +116,10 @@ def test_default_serialization_and_schema_identities_remain_exact():
             assert parameters["additionalProperties"] is False
     request = DevRunRequest(provider="mock", task=Path("public.yaml"), model="mock-dev")
     assert "agent_policy" not in request.model_dump(mode="json")
-    thin = request.model_copy(update={"agent_policy": "thin"})
+    thin = EvaluatedRunRequest.model_validate(request.model_dump() | {"agent_policy": "thin"})
     assert thin.model_dump(mode="json").pop("agent_policy") == "thin"
     with pytest.raises(ValidationError, match="planning-policy none"):
-        DevRunRequest(
+        EvaluatedRunRequest(
             provider="mock", task=Path("public.yaml"), model="mock-dev",
             agent_policy="thin", planning_policy="brief-v1",
         )

@@ -659,20 +659,28 @@ class RunRequest(StrictModel):
         return self
 
 
-class DevRunRequest(RunRequest):
-    """An evaluated development task; private task admission remains mandatory."""
+class EvaluatedRunRequest(RunRequest):
+    """Shared request shape for evaluated runs and recorded diagnostic requests."""
 
     evaluation_reserve_seconds: int = Field(
         default=0, ge=0, strict=True, exclude_if=lambda value: value == 0,
     )
 
     @model_validator(mode="after")
-    def evaluation_reserve_fits(self) -> DevRunRequest:
+    def evaluation_reserve_fits(self) -> EvaluatedRunRequest:
         if self.evaluation_reserve_seconds >= self.limits.wall_time_seconds:
             raise ValueError(
                 "evaluation reserve must leave positive solver time within the total limit"
             )
         return self
+
+
+class DevRunRequest(EvaluatedRunRequest):
+    """Current-policy request admitted by the public dev entry point."""
+
+    agent_policy: Literal["current"] = Field(
+        default="current", exclude_if=lambda value: value == "current",
+    )
 
 
 class RunEnvelope(StrictModel):

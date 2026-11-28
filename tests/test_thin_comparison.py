@@ -6,11 +6,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from diagnostics import parallel_dev_batch as batch
 from diagnostics import thin_comparison as panel
 from diagnostics.thin_comparison_public import classify_public
-from patchloop.dev.contracts import DevRunRequest
+from patchloop.dev.contracts import EvaluatedRunRequest
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
 from patchloop.util import sha256_bytes, sha256_json
@@ -27,7 +28,7 @@ def packet(tmp_path):
     rows = []
     for number, (index, arm, repetition) in enumerate(ORDER, 1):
         row_id = f"{number:02}-task{index}-{arm}-rep{repetition}"
-        request = DevRunRequest(
+        request = EvaluatedRunRequest(
             task=tmp_path / "tasks" / str(index) / "public.yaml",
             state_root=tmp_path / "live" / row_id,
             provider="openai", model="gpt-5.4-2026-03-05",
@@ -80,7 +81,7 @@ def test_actual_wave_driver_preserves_schedule_caps_and_permanent_stop(tmp_path,
         assert len({row["task_index"] for row in rows}) == 4
         values = []
         for index, row in enumerate(rows):
-            request = DevRunRequest.model_validate(row["request"])
+            request = EvaluatedRunRequest.model_validate(row["request"])
             assert request.max_cost_usd == Decimal("4.00")
             value = {
                 "index": index, "ok": True,
@@ -144,43 +145,19 @@ def test_expansion_or_confounded_comparison_rejected_before_dispatch(tmp_path, c
         panel.validate_rows(rows)
 
 
-def synthetic_worker(serialized):
-    """Execute no solver, provider, sandbox, or evaluator in the spawned process."""
-    request = DevRunRequest.model_validate(serialized)
-    request.state_root.mkdir(parents=True)
-    return {
-        "ok": True,
-        "result": {"synthetic": True, "model": request.model,
-                   "agent_policy": request.agent_policy},
-        "accounting": {"cost_nanos": 17, "billing_known": True, "counting_known": True},
-    }
-
-
-def test_production_driver_and_worker_pool_continue_after_settled_task_limit(tmp_path):
+def test_worker_pool_rejects_retired_thin_rows_before_dispatch(tmp_path):
     planned = packet(tmp_path)
-    dispatches = []
+    journal = DevJournal(tmp_path / "journal", "run_dev_thinspawntest")
 
-    def assess(root, entry, value, request):
-        assert value["result"]["agent_policy"] == request.agent_policy
-        if Path(root).name == planned["rows"][0]["row_id"]:
-            return {"ok": False, "status": "NOT_RUN", "disposition": "task_limit"}
-        return {"ok": True, "status": "PASS", "agreement": True}
+    def forbidden(*args, **kwargs):
+        pytest.fail("historical thin rows reached fresh dev dispatch")
 
-    def dispatch(rows, **kwargs):
-        dispatches.append([row["row_id"] for row in rows])
-        return batch.run_parallel_rows(rows, **kwargs, execute=synthetic_worker)
-
-    outcome = panel.execute_waves(
-        tmp_path, planned, DevJournal(tmp_path / "journal", "run_dev_thinspawntest"),
-        dispatch=dispatch, assess=assess,
-    )
-    assert len(dispatches) == 4
-    assert outcome["started"] == 16 and outcome["not_started"] == 0
-    assert not outcome["stopped"]
-    assert outcome["recorded_cost_nanos"] == 16 * 17
-    assert outcome["rows"][0]["assessment"]["disposition"] == "task_limit"
-    assert outcome["rows"][0]["ok"] is False
-    assert all(row["ok"] for row in outcome["rows"][1:])
+    with pytest.raises(ValidationError, match="agent_policy"):
+        batch.run_parallel_rows(
+            planned["rows"][:4], total_cap=4 * panel.ROW_CAP, workers=2,
+            journal=journal, after_row=forbidden, execute=forbidden,
+        )
+    assert not journal.events()
 
 
 @pytest.mark.parametrize("problem", ["unstarted", "over_cap"])
@@ -318,7 +295,7 @@ def test_execute_rejects_missing_or_changed_admission_evidence_before_dispatch(
 def test_unsubmitted_or_unavailable_native_result_never_runs_public_probe(
     tmp_path, monkeypatch, submitted,
 ):
-    request = DevRunRequest.model_validate(packet(tmp_path)["rows"][0]["request"])
+    request = EvaluatedRunRequest.model_validate(packet(tmp_path)["rows"][0]["request"])
     run = {"run_id": "run_dev_synthetic", "terminal": "LIMIT_REACHED", "artifact_hashes": {}}
     value = {"accounting": {"billing_known": True}, "result": {"runs": [run]}}
 
@@ -421,7 +398,7 @@ def test_production_wave_driver_rechecks_identity_before_later_wave(tmp_path, mo
             value = execute(row["request"])
             value["index"] = index
             value["assessment"] = after_row(
-                index, value, DevRunRequest.model_validate(row["request"]),
+                index, value, EvaluatedRunRequest.model_validate(row["request"]),
             )
             values.append(value)
         current["implementation"]["driver.py"] = "modified-after-wave-one"
@@ -454,7 +431,7 @@ def test_assessment_rechecks_frozen_inputs_before_evaluation(tmp_path, monkeypat
         pytest.fail("changed binding reached native/public evaluation")
 
     monkeypatch.setattr(panel.current_dev20, "assess", forbidden)
-    request = DevRunRequest.model_validate(planned["rows"][0]["request"])
+    request = EvaluatedRunRequest.model_validate(planned["rows"][0]["request"])
     with pytest.raises((ContractError, ValueError), match="environment drift"):
         panel.assess_submission(tmp_path / "assessment", {"index": 18}, {}, request, packet=planned)
 

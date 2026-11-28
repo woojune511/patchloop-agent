@@ -20,7 +20,7 @@ from patchloop.agent.model import ModelTurnError
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact
 from patchloop.dev import runner, segments
-from patchloop.dev.contracts import DevRunRequest
+from patchloop.dev.contracts import DevRunRequest, EvaluatedRunRequest
 from patchloop.dev.conversation import (
     assemble_model_input,
     history_metadata,
@@ -40,6 +40,13 @@ def no_network(monkeypatch):
         pytest.fail("segmented verification must not dispatch real network requests")
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", forbidden)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", forbidden)
+
+
+def run_evaluated_request(request: EvaluatedRunRequest):
+    """Exercise the shared evaluator with a synthetic diagnostic request."""
+    request = EvaluatedRunRequest.model_validate(request.model_dump())
+    task_dir, package = runner._resolve_task_file(request.task)
+    return runner._run_invocation(request, task_dir, package)
 
 
 def configured(monkeypatch, tmp_path, *, planning="none", incomplete_at=(), oversized_at=(),

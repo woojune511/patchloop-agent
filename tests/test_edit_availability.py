@@ -11,7 +11,7 @@ from test_dev_mutation_attempt_budget import _state
 from test_dev_planning import request as mock_request
 from test_dev_probes import FakeProbe
 from test_dev_runner import _crash_journal_once, _SimulatedCrash
-from test_dev_segments import assert_submitted, configured, records
+from test_dev_segments import assert_submitted, configured, records, run_evaluated_request
 
 from patchloop.contracts import PublicTestSuite
 from patchloop.dev import repair_context, runner, segments, thin_policy
@@ -98,10 +98,10 @@ def test_count_and_dispatch_keep_edit_card_through_small_repair_path(
             predicate=lambda payload: payload["result"]["tool"] == "read_file",
         )
         with pytest.raises(_SimulatedCrash):
-            runner.run_dev(request)
+            run_evaluated_request(request)
         journal, _ = records(request)
         request = request.model_copy(update={"resume_run_id": journal.run_id})
-    result = runner.run_dev(request)["runs"][0]
+    result = run_evaluated_request(request)["runs"][0]
     assert_submitted(result)
     assert result["accepted_mutations"] == 1
     assert inputs == counted and counts == dispatches
@@ -149,7 +149,7 @@ def test_count_and_dispatch_keep_edit_card_through_small_repair_path(
     assert actions[-3:] == ["edit_files", "run_check", "finish_task"]
     before = journal.path.read_bytes()
     dispatch_count = len(dispatches)
-    assert runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))[
+    assert run_evaluated_request(request.model_copy(update={"resume_run_id": journal.run_id}))[
         "runs"][0] == result
     assert journal.path.read_bytes() == before and len(dispatches) == dispatch_count
 
@@ -159,7 +159,7 @@ def test_thin_card_reaches_real_local_mock_isolated_acceptance(tmp_path):
         "agent_policy": "thin", "verification_policy": "public-checks-v1",
         "context_policy": segments.POLICY,
     })
-    result = runner.run_dev(request)["runs"][0]
+    result = run_evaluated_request(request)["runs"][0]
     assert result["terminal"] == "EVALUATOR_PASS"
     assert result["evaluator"]["safety_state"] == "NOT_RUN"
     assert result["accepted_mutations"] == 1

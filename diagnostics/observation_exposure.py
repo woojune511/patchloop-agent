@@ -25,7 +25,7 @@ from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev import completion_reproduction, original_obligation, runner
-from patchloop.dev.contracts import DevLimits, DevRunRequest
+from patchloop.dev.contracts import DevLimits, EvaluatedRunRequest
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
 from patchloop.dev.dependency_sources import normalize_roots
 from patchloop.dev.mutation_tools import MUTATION_TOOLS
@@ -383,7 +383,7 @@ def _fork(source, cut_sequence, output, arm, *, new_cap_usd, mode, env_file,
     ledger = DevCostLedger(Decimal(spent) / 10**9 + new_cap_usd, pricing)
     ledger.restore_settled_usage(journal.provider_usage(), base_spent_nanos=old.cost_start_nanos)
     require(ledger.spent_nanos == spent, "historical billing differs")
-    request = DevRunRequest(
+    request = EvaluatedRunRequest(
         provider="openai",
         task=source.public_path,
         model=model,

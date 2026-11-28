@@ -4,12 +4,13 @@ import copy
 import json
 
 import pytest
+from test_dev_segments import run_evaluated_request
 
 from diagnostics import segmented_input_audit as audit
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import Artifact
 from patchloop.dev import completion_context, repair_context, runner
-from patchloop.dev.contracts import DevRunRequest
+from patchloop.dev.contracts import EvaluatedRunRequest
 from patchloop.dev.conversation import history_metadata, reconstruct_state
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root
@@ -19,7 +20,7 @@ from patchloop.util import canonical_json
 @pytest.fixture(scope="module", params=["current", "thin"])
 def recorded(tmp_path_factory, request):
     root = tmp_path_factory.mktemp("projected-audit")
-    result = runner.run_dev(DevRunRequest(
+    result = run_evaluated_request(EvaluatedRunRequest(
         provider="mock", model="mock", state_root=root,
         task=repository_root() / "tasks/smoke/csv-quoted-newline/public.yaml",
         context_policy="segmented-v1", repair_recheck=True,

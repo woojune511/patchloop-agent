@@ -47,9 +47,8 @@ within actual input limits. Only fresh-seed overflow uses 48k units; ID pages ar
 48k too. Authored fields labelled, no source/PASS credit.
 A question may retain search results within its existing two handoff references.
 Fresh edit/observation/stop omit decision/plan/memory annotations;
-see [small contracts](repair-path.md). Other calls use `turn_decision`, or nullable
-root `memory_update` with `--agent-policy thin --planning-policy none`;
-see [contract](thin-policy-reference.md). Execution gates stay shared.
+see [small contracts](repair-path.md). Fresh `dev` uses `current`. Repair and
+diagnostics may use nullable root `memory_update` under the [thin contract](thin-policy-reference.md).
 Notes/plans are unverified; never reasoning transcripts.
 One consecutive protocol/incomplete correction; reset on valid batches.
 

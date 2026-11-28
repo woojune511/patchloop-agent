@@ -9,25 +9,27 @@ from typing import get_args, get_type_hints
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from test_dev_planning import request as mock_request
 from test_dev_probe_action_replay import probe
 from test_dev_probes import FakeProbe
 from test_dev_runner import _crash_journal_once, _SimulatedCrash
-from test_dev_segments import assert_submitted, configured, records
+from test_dev_segments import assert_submitted, configured, records, run_evaluated_request
 from test_thin_policy_gateway import PassingSandbox, call, mutation, restart
+from typer.testing import CliRunner
 
 from patchloop.agent.model import EncryptedReasoningContinuationItem as ProviderReasoning
 from patchloop.agent.model import FunctionCallContinuationRef as ProviderCallRef
 from patchloop.agent.model import ModelTurn
 from patchloop.agent.model import RequestedTool as ProviderCall
-from patchloop.cli import dev
+from patchloop.cli import app, dev
 from patchloop.dev import completion_context, repair_context, runner, segments, thin_policy
-from patchloop.dev.contracts import RequestedTool
+from patchloop.dev.contracts import DevRunRequest, RequestedTool
 from patchloop.dev.conversation import reconstruct_state
 from patchloop.dev.inspection_projection import project_inspection_context
 from patchloop.dev.native_sources import PUBLIC_EVIDENCE_KIND, public_exchanges
 from patchloop.dev.tools import dev_tool_schemas
-from patchloop.errors import RecoveryError, ResumeContractMismatch
+from patchloop.errors import ContractError, RecoveryError, ResumeContractMismatch
 from patchloop.util import canonical_json
 
 
@@ -39,13 +41,24 @@ def no_network(monkeypatch):
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", forbidden)
 
 
-def test_cli_policy_is_explicit_and_default_stays_current():
+def test_fresh_dev_rejects_thin_before_admission(tmp_path):
     parameter = inspect.signature(dev).parameters["agent_policy"]
     assert parameter.default == "current"
     annotation = get_type_hints(dev, include_extras=True)["agent_policy"]
-    assert get_args(get_args(annotation)[0]) == ("current", "thin")
+    assert get_args(get_args(annotation)[0]) == ("current",)
     option = get_args(annotation)[1]
     assert "--agent-policy" in (option.default, *option.param_decls)
+    request = mock_request(tmp_path, "none")
+    result = CliRunner().invoke(app, [
+        "dev", "--provider", "mock", "--task", str(request.task), "--model", "mock-dev",
+        "--agent-policy", "thin",
+    ])
+    assert result.exit_code == 2 and "--agent-policy" in result.output
+    with pytest.raises(ValidationError, match="agent_policy"):
+        DevRunRequest.model_validate(request.model_dump() | {"agent_policy": "thin"})
+    with pytest.raises(ContractError, match="agent_policy=current"):
+        runner.run_dev(request.model_copy(update={"agent_policy": "thin"}))
+    assert not (tmp_path / "runs").exists()
 
 
 def test_named_projection_preserves_facts_and_arbitrary_observation_keys():
@@ -97,7 +110,7 @@ def test_thin_mock_reaches_isolated_evaluation_and_rejects_cross_policy_resume(t
     request = mock_request(tmp_path, "none").model_copy(update={
         "agent_policy": "thin", "context_policy": context,
     })
-    result = runner.run_dev(request)["runs"][0]
+    result = run_evaluated_request(request)["runs"][0]
     assert result["terminal"] == "EVALUATOR_PASS", result
     assert result["evaluator"]["safety_state"] == "NOT_RUN"
     journal, store = records(request)
@@ -121,10 +134,10 @@ def test_thin_mock_reaches_isolated_evaluation_and_rejects_cross_policy_resume(t
             assert event["payload"].get("memory_update") is None
     before = journal.path.read_bytes()
     resumed = request.model_copy(update={"resume_run_id": journal.run_id})
-    assert runner.run_dev(resumed)["runs"][0] == result
+    assert run_evaluated_request(resumed)["runs"][0] == result
     assert journal.path.read_bytes() == before
     with pytest.raises(ResumeContractMismatch):
-        runner.run_dev(resumed.model_copy(update={"agent_policy": "current"}))
+        run_evaluated_request(resumed.model_copy(update={"agent_policy": "current"}))
     assert journal.path.read_bytes() == before
 
 
@@ -134,7 +147,7 @@ def test_thin_native_continuation_and_handoff_preserve_real_wire(tmp_path, monke
         monkeypatch, tmp_path, incomplete_at=(1,) if incomplete else (),
     )
     request = request.model_copy(update={"agent_policy": "thin"})
-    result = runner.run_dev(request)["runs"][0]
+    result = run_evaluated_request(request)["runs"][0]
     assert_submitted(result)
     assert len(inputs) == len(counted) == (5 if incomplete else 4)
     assert inputs == counted
@@ -155,7 +168,7 @@ def test_thin_native_continuation_and_handoff_preserve_real_wire(tmp_path, monke
         assert any(i.get("encrypted_content") == "cipher-1" for i in inputs[2])
     journal, store = records(request)
     before = journal.path.read_bytes()
-    assert runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))[
+    assert run_evaluated_request(request.model_copy(update={"resume_run_id": journal.run_id}))[
         "runs"][0] == result
     assert journal.path.read_bytes() == before
     with pytest.raises(RecoveryError, match="agent policy changed"):
@@ -178,9 +191,10 @@ def test_thin_interrupted_execution_resumes_without_repeated_work(tmp_path, monk
     _crash_journal_once(monkeypatch, event_type=boundary, predicate=predicate,
                         when="before" if boundary == "action_finished" else "after")
     with pytest.raises(_SimulatedCrash):
-        runner.run_dev(request)
+        run_evaluated_request(request)
     journal, _ = records(request)
-    result = runner.run_dev(request.model_copy(update={"resume_run_id": journal.run_id}))["runs"][0]
+    resumed = request.model_copy(update={"resume_run_id": journal.run_id})
+    result = run_evaluated_request(resumed)["runs"][0]
     assert_submitted(result)
     assert result["accepted_mutations"] == 1
     assert len(inputs) == len(counted) == 4
@@ -358,7 +372,7 @@ def test_malformed_thin_native_call_is_preserved_and_correction_is_bounded(
         )
 
     monkeypatch.setattr(provider, "execute_request", dispatch)
-    result = runner.run_dev(request)["runs"][0]
+    result = run_evaluated_request(request)["runs"][0]
     if repeated:
         assert result["terminal"] == "PROTOCOL_VIOLATION", result
         assert result["call_counts"]["tool"] == 0

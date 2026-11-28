@@ -8,6 +8,7 @@ import pytest
 import yaml
 from test_checkpoint_continuation import call, stop_steps
 from test_dev_probes import FakeProbe
+from test_dev_segments import run_evaluated_request
 from test_observation_comparison import resolver
 
 from diagnostics import observation_exposure as diagnostic
@@ -15,7 +16,7 @@ from diagnostics.checkpoint_continuation import ScriptedClient
 from diagnostics.declaration_checkpoint import Source
 from patchloop.agent.model import OpenAIResponsesAdapter
 from patchloop.dev import runner
-from patchloop.dev.contracts import DevRunRequest
+from patchloop.dev.contracts import EvaluatedRunRequest
 from patchloop.dev.cost import correction_output_ceiling
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root
@@ -43,7 +44,7 @@ def configured_source(request, tmp_path_factory):
                 tool["arguments"].pop("turn_decision")
                 tool["arguments"]["memory_update"] = None
     client = ScriptedClient(steps)
-    parent = DevRunRequest(
+    parent = EvaluatedRunRequest(
         provider="openai", task=public, model="gpt-5.4-mini-2026-03-17",
         reasoning_effort="medium", max_cost_usd=Decimal("1.20"),
         env_file=root / "absent.env", state_root=root / "state",
@@ -67,7 +68,7 @@ def configured_source(request, tmp_path_factory):
         patch.setattr(runner, "load_exact_openai_api_key", lambda _: "synthetic")
         patch.setattr(runner, "OpenAIResponsesAdapter", lambda config, **kw:
                       OpenAIResponsesAdapter(config, api_key="synthetic", client=client))
-        result = runner.run_dev(parent)["runs"][0]
+        result = run_evaluated_request(parent)["runs"][0]
     assert result["terminal"] == "AGENT_STOPPED", result
     assert result["call_counts"]["model"] == 2
     journal = DevJournal(parent.state_root, result["run_id"])

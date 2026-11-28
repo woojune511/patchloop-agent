@@ -16,7 +16,7 @@ from diagnostics.positive_verification_panel import require, save
 from diagnostics.thin_comparison_public import classify_public
 from patchloop import prepared_probe_dependencies as deps
 from patchloop.dev import runner
-from patchloop.dev.contracts import DevRunRequest, dev_tool_surface_hash
+from patchloop.dev.contracts import EvaluatedRunRequest, dev_tool_surface_hash
 from patchloop.dev.cost import pricing_for_model, usd_to_nanos
 from patchloop.dev.state import DevJournal
 from patchloop.prepared_source import admission_hash
@@ -95,8 +95,8 @@ def validate_rows(rows):
         )), "row identity changed")
         require(row["row"] == number and row["wave"] == (number - 1) // 4 + 1,
                 "wave identity changed")
-        req = DevRunRequest.model_validate(row["request"])
-        baseline = DevRunRequest.model_validate(reference["request"])
+        req = EvaluatedRunRequest.model_validate(row["request"])
+        baseline = EvaluatedRunRequest.model_validate(reference["request"])
         require(req.model_dump(exclude={"state_root"}) == baseline.model_dump(
             exclude={"state_root"}), "request differs from frozen design")
         require(req.model == MODEL and req.repeat == 1 and req.resume_run_id is None,
@@ -127,7 +127,7 @@ def _external_roots(root, live):
 def _row_identities(rows):
     result = {}
     for row in rows:
-        req = DevRunRequest.model_validate(row["request"])
+        req = EvaluatedRunRequest.model_validate(row["request"])
         result[row["row_id"]] = {
             "model_hash": runner._model_hash(req, pricing_for_model(req.model)),
             "tool_surface_hash": dev_tool_surface_hash(
@@ -219,7 +219,7 @@ def prepare(root, live_root=Path("C:/pt/thlive01")):
         for index in (18, 20, 2, 9):
             key = str(index)
             row = next(row for row in rows if row["task_index"] == index)
-            req = DevRunRequest.model_validate(row["request"])
+            req = EvaluatedRunRequest.model_validate(row["request"])
             rubric = next(r for r in rubrics["rubrics"].values() if r["task_index"] == index)
             identity, source, sandbox = _case_environment(req, plan["cases"][key], rubric)
             cases[key] = {**identity, "rubric": rubric}
@@ -279,7 +279,7 @@ def validate_inputs(packet, *, require_head=False):
                                if str(r["task_index"]) == key)
         require(case["rubric"] == expected_rubric, "frozen public rubric changed")
         row = next(row for row in packet["rows"] if str(row["task_index"]) == key)
-        req = DevRunRequest.model_validate(row["request"])
+        req = EvaluatedRunRequest.model_validate(row["request"])
         actual, _, _ = _case_environment(req, plan["cases"][key], case["rubric"])
         require(actual == {k: v for k, v in case.items() if k != "rubric"}, "environment drift")
         entry = packet["native_entries"][key]
@@ -387,7 +387,7 @@ def validate_row_binding(req, packet):
     _execution_identity(packet)
     row = next(row for row in packet["rows"]
                if Path(row["request"]["state_root"]).resolve() == req.state_root.resolve())
-    frozen = DevRunRequest.model_validate(row["request"])
+    frozen = EvaluatedRunRequest.model_validate(row["request"])
     require(req.model_dump() == frozen.model_dump(), "dispatched request changed")
     require(_row_identities([row])[row["row_id"]] == packet["row_identities"][row["row_id"]],
             "row model/tool identity changed")
@@ -406,7 +406,7 @@ def validate_row_binding(req, packet):
 def solve_frozen_row(serialized, *, expected):
     """Reject code drift at each fresh row before the shared worker admits any call."""
     try:
-        validate_row_binding(DevRunRequest.model_validate(serialized), expected)
+        validate_row_binding(EvaluatedRunRequest.model_validate(serialized), expected)
     except Exception:
         parallel_dev_batch.stop_workers()
         raise
@@ -485,6 +485,10 @@ def execute(root, *, approved_manifest_hash, approved_cap_usd, credential_file):
     approval = json.loads((root / "authorization.json").read_bytes())
     validate_authorization(packet, approval, approved_manifest_hash=approved_manifest_hash,
                            approved_cap_usd=approved_cap_usd, credential_file=credential_file)
+    require(
+        all(row["request"].get("agent_policy", "current") == "current" for row in packet["rows"]),
+        "historical thin panel requires its recorded execution checkout",
+    )
     journal = DevJournal(root, JOURNAL)
     with journal.execution_lock():
         require(not any(e["event_type"] == "panel_started" for e in journal.events()),

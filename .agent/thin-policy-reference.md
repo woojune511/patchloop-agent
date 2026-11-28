@@ -1,7 +1,7 @@
 # Thin policy reference: opt-in adapter contract
 
-Date: 2026-10-07. Implemented as `--agent-policy thin --planning-policy none`;
-initial provider-free validation is recorded in the
+Fresh `dev` uses `current`. Repair JSON and diagnostics retain the `thin` request
+format. The original 2026-10-07 provider-free validation is recorded in the
 [implementation report](../docs/history/2026-10-07-thin-policy.md). The
 [closed comparison](../docs/history/2026-10-07-thin-comparison-results.md) did not
 justify adoption. The [follow-up](../docs/history/2026-10-07-thin-followup.md)

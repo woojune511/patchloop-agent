@@ -67,6 +67,7 @@ from patchloop.dev.contracts import (
     DevToolContractViolation,
     DevToolResult,
     EncryptedReasoningContinuationItem,
+    EvaluatedRunRequest,
     FunctionCallContinuationRef,
     ProviderContinuationArtifact,
     ProviderContinuationRef,
@@ -327,7 +328,7 @@ def _model_hash(request: RunRequest, pricing: ModelPricing | None) -> str:
             **({"caller_source_roots": request.caller_source_roots}
                if request.caller_source_roots else {}),
             **({"evaluation_reserve_seconds": request.evaluation_reserve_seconds}
-               if isinstance(request, DevRunRequest)
+               if isinstance(request, EvaluatedRunRequest)
                and request.evaluation_reserve_seconds else {}),
             **({"completion_cost_contract": completion_cost_contract(
                 request.completion_cost_policy,
@@ -5215,7 +5216,7 @@ def _run_one(
                     **({"retained_source_chars": request.retained_source_chars}
                        if request.retained_source_chars != 24_000 else {}),
                     **({"evaluation_reserve_seconds": request.evaluation_reserve_seconds}
-                       if isinstance(request, DevRunRequest)
+                       if isinstance(request, EvaluatedRunRequest)
                        and request.evaluation_reserve_seconds else {}),
                     **({"max_output_tokens": request.max_output_tokens}
                        if request.max_output_tokens != DEFAULT_OUTPUT_CEILING else {}),
@@ -5364,7 +5365,7 @@ def _run_one(
         )
 
 
-def _solver_finish_receipt(journal: DevJournal, request: DevRunRequest) -> dict | None:
+def _solver_finish_receipt(journal: DevJournal, request: EvaluatedRunRequest) -> dict | None:
     """A durable, timely finish permits evaluation recovery after solver time expires."""
     events = journal.events()
     receipts = [event["payload"] for event in events if event["event_type"] == "solver_finished"]
@@ -5410,7 +5411,7 @@ def _run_one_locked(
         clock=monotonic,
     )
     reserve_seconds = (
-        request.evaluation_reserve_seconds if isinstance(request, DevRunRequest) else 0
+        request.evaluation_reserve_seconds if isinstance(request, EvaluatedRunRequest) else 0
     )
     # The absolute task deadline never moves. A previously completed finish is
     # recovered using the total remainder; new solver work cannot spend its reserve.
@@ -5489,7 +5490,7 @@ def _run_one_active(
     cost_start_nanos = envelope.cost_start_nanos
     evaluation_deadline = evaluation_deadline or deadline
     evaluation_reserve_seconds = (
-        request.evaluation_reserve_seconds if isinstance(request, DevRunRequest) else 0
+        request.evaluation_reserve_seconds if isinstance(request, EvaluatedRunRequest) else 0
     )
     hashes = {
         "runtime_hash": runtime_hash,
@@ -7159,6 +7160,8 @@ def run_dev(request: DevRunRequest) -> dict[str, Any]:
             request = DevRunRequest.model_validate(request)
         except ValidationError as exc:
             raise ContractError(str(exc)) from exc
+    if request.agent_policy != "current":
+        raise ContractError("dev requires agent_policy=current")
     task_dir, package = _resolve_task_file(request.task)
     if request.provider == "openai":
         _live_task_is_admitted(task_dir, package)

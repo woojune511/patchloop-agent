@@ -11,6 +11,7 @@ from decimal import Decimal
 import pytest
 import yaml
 from test_dev_probes import FakeProbe
+from test_dev_segments import run_evaluated_request
 from test_original_argument_correction import BAD, GOOD, FixtureProbe
 from test_original_argument_correction import original as fixture_original
 from test_probe_purpose import original_intent
@@ -21,7 +22,7 @@ from patchloop.agent.model import OpenAIResponsesAdapter
 from patchloop.artifacts import ArtifactStore
 from patchloop.contracts import TaskEnvironment
 from patchloop.dev import runner
-from patchloop.dev.contracts import DevLimits, DevRunRequest
+from patchloop.dev.contracts import DevLimits, EvaluatedRunRequest
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
 from patchloop.dev.state import DevJournal
 from patchloop.errors import ContractError
@@ -91,7 +92,7 @@ def source(tmp_path_factory):
     ]
     client = ScriptedClient([reads[:3], reads[3:], [stop()]])
     credential = root / "absent.env"
-    request = DevRunRequest(
+    request = EvaluatedRunRequest(
         provider="openai",
         model=diagnostic.MODEL,
         reasoning_effort="xhigh",
@@ -153,7 +154,7 @@ def source(tmp_path_factory):
             "OpenAIResponsesAdapter",
             lambda config, **_: OpenAIResponsesAdapter(config, api_key="synthetic", client=client),
         )
-        result = runner.run_dev(request)["runs"][0]
+        result = run_evaluated_request(request)["runs"][0]
     assert result["terminal"] == "AGENT_STOPPED", result
     journal = DevJournal(request.state_root, result["run_id"])
     cut = [e for e in journal.events() if e["event_type"] == "model_input_prepared"][-1]
