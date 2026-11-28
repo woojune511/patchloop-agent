@@ -1,5 +1,6 @@
 # November mini-SWE investigations
 
+- [Astroid-1333 checked submission pilot](../2026-11-29-mini-checked-submission-pilot.md)
 - [Feedback with standard limits: submissions and remaining regression](../2026-11-21-mini-feedback-standard-limits.md)
 - [SQLFluff feedback pair: local revision, no submissions](../2026-11-21-mini-feedback.md)
 - [Restart and isolation](../2026-11-19-mini-swe-start.md)

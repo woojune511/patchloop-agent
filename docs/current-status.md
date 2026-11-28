@@ -40,6 +40,11 @@ Fresh registered `dev` uses `current`. Repair and diagnostics retain the
 
 ## Unresolved problems and next-work criterion
 
+The [Astroid checked submission pilot](history/2026-11-29-mini-checked-submission-pilot.md)
+ended at the model-call limit before B called `submit()`. A submitted and passed
+the clean public recheck, with independent native FAIL. The comparison has yet
+to exercise live public-failure feedback.
+
 The feedback follow-up with standard limits reached submission and passed all three
 planned public checks in both arms. A separate replay of an existing public boundary
 case passed original/A but failed B: its trailing-match helper bypasses the minimum
