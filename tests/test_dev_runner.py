@@ -2468,10 +2468,6 @@ def test_failed_check_reserve_includes_prior_current_diff_passes() -> None:
         def ready_to_submit():
             return False
 
-        @staticmethod
-        def current_evidence_paths():
-            return ("source.py",)
-
     policy = runner._tool_policy(  # noqa: SLF001 - direct scheduler contract test
         PolicyGateway(),
         runner._RunCounters(),  # noqa: SLF001

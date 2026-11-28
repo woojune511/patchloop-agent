@@ -2679,33 +2679,11 @@ class DevToolGateway:
         value = failure.get("class") if isinstance(failure, dict) else None
         return value if isinstance(value, str) else None
 
-    def failed_mutation_target_path(self) -> str | None:
-        replacement = (
-            self.last_failed_mutation.get("replacement")
-            if isinstance(self.last_failed_mutation, dict)
-            else None
-        )
-        path = replacement.get("path") if isinstance(replacement, dict) else None
-        if not isinstance(path, str):
-            return None
-        try:
-            normalized, _ = self._tracked_path(path)
-        except (ExecutionDeadlineExceeded, GitExecutionUncertain):
-            raise
-        except (PatchLoopError, OSError):
-            return None
-        return normalized
-
     def current_mutation_evidence_paths(self) -> tuple[str, ...]:
         """Return allowed files backed by at least one current public evidence span."""
 
         current = self._current_evidence_path_rows()
         return tuple(sorted(path for _, path in current if self._path_allowed(path)))
-
-    def current_evidence_paths(self) -> tuple[str, ...]:
-        """Return a bounded set of current public files available for repair rereads."""
-
-        return tuple(sorted(path for _, path in self._current_evidence_path_rows()[:8]))
 
     def _current_evidence_path_rows(self) -> list[tuple[int, str]]:
         """Validate each observed path once, then rank its current observations."""

@@ -1,8 +1,8 @@
 # mini-SWE development starting point
 
-The user selected mini-SWE-agent with free bash inside an isolated public container
-on 2026-11-19. `diagnostics/mini_swe.py` is the active single-task entry point.
-The old registered-tool runtime and historical comparator commands remain separate.
+PatchLoop's main command, `patchloop run`, runs mini-SWE-agent with bash inside an
+isolated public container. `diagnostics/mini_swe.py` implements the single-task run.
+Registered-tool and historical comparator commands have separate entry points.
 
 Implementation: [entry point](../diagnostics/mini_swe.py),
 [adapters](../diagnostics/mini_swe_runtime.py), and
@@ -23,14 +23,15 @@ and recommends reproduction and testing.
 
 The first baseline keeps the already measured upstream revision. Upgrading it is
 a separate configuration change, not an implicit part of restarting development.
-This is a repository development entry point, not a new packaged CLI command.
+The command requires a PatchLoop checkout with its checked-in tasks and runtime
+files. `python -m diagnostics.mini_swe` also accepts the same request.
 
 ## Explicit execution request
 
 Run from the repository:
 
 ```powershell
-uv run --locked python -m diagnostics.mini_swe --request C:/pt/<fresh-request>.json
+uv run --locked patchloop run --request C:/pt/<fresh-request>.json
 ```
 
 The JSON fields are defined by `MiniRequest`. Paths are explicit; no historical

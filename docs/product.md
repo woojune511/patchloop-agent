@@ -35,8 +35,8 @@ A useful local fix does not need to become a general method claim.
 
 ## Runtime architecture
 
-New agent development starts from the pinned mini-SWE-agent DefaultAgent and its
-bash interface. `diagnostics/mini_swe.py` runs one explicit development task with
+The main command, `patchloop run`, uses the pinned mini-SWE-agent DefaultAgent and
+its bash interface. `diagnostics/mini_swe.py` runs one explicit development task with
 upstream prompts, linear history and agent-controlled submission. Isolation,
 accounting, journals and independent evaluation sit outside the solving loop.
 See the [mini execution contract](../.agent/mini-swe.md).

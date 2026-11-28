@@ -10,9 +10,11 @@ from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
+from typer.testing import CliRunner
 
 from diagnostics import mini_swe as mini
 from diagnostics import mini_swe_review as fixed_review
+from patchloop.cli import app
 from patchloop.deadline import ExecutionDeadline
 from patchloop.dev.state import DevJournal
 from patchloop.runtime import repository_root
@@ -117,6 +119,26 @@ def test_submitted_patch_is_evaluated_only_after_solver_cleanup(scenario):
     journal = DevJournal(req.state_root, "run_dev_mini").events()
     assert [e["event_type"] for e in journal] == ["mini_evaluation_started", "mini_finished"]
     assert all(e["schema_version"] == "dev-run-v1" and not e["official"] for e in journal)
+
+
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_run_cli_uses_mini_request_and_reports_operational_stop(
+    tmp_path, monkeypatch, scenario, cleanup_fails,
+):
+    state, events, req, execute = scenario
+    state.cleanup_fails = cleanup_fails
+    request_file = tmp_path / "request.json"
+    request_file.write_text(req.model_dump_json(), encoding="utf-8")
+
+    def execute_request(loaded):
+        assert loaded == req
+        return execute()
+
+    monkeypatch.setattr(mini, "run", execute_request)
+    result = CliRunner().invoke(app, ["run", "--request", str(request_file)])
+    assert result.exit_code == int(cleanup_fails)
+    assert json.loads(result.stdout)["stop"] is cleanup_fails
+    assert ("evaluate" in events) is not cleanup_fails
 
 
 @pytest.mark.parametrize("terminal", ["LimitsExceeded", "ScriptExhausted", "TimeExceeded"])

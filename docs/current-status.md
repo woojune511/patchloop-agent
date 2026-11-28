@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-11-27. Source owns behavior; historical reports are evidence, not a queue.
+Updated: 2026-11-28. Source owns behavior. Historical reports record earlier decisions.
 
 ## Active decision
 
@@ -9,7 +9,7 @@ Completed diagnostics have not established a fresh-repair advantage for review.
 Keep isolation, accounting, external journals and independent evaluation around
 the loop. Older PatchLoop solving policies are not automatically carried over.
 
-Entry point: `python -m diagnostics.mini_swe --request <request.json>`.
+Main command from the checkout is `uv run --locked patchloop run --request <request.json>`.
 For new work, read the [mini contract](../.agent/mini-swe.md) and linked source/tests.
 The [registered-tool guide](../.agent/guide.md) applies to retained `dev`/`repair`
 commands. New registered-tool turns offer `edit_files` for mutations, and prior

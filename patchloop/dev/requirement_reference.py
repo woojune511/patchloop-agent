@@ -21,25 +21,6 @@ class RequirementReference(BaseModel):
     excerpt: str = Field(min_length=1, max_length=MAX_EXCERPT_CHARS)
 
 
-def reference_schema() -> dict[str, Any]:
-    return {
-        "type": ["object", "null"],
-        "description": (
-            "Optional excerpt from public_task.issue.description supporting expected_behavior; "
-            "copy public_task.task_id, or use null. Only whitespace differences are allowed; "
-            "the excerpt must identify one unique source span. The gateway retains the original "
-            "text and span with the public task hash. A match validates source identity only, not "
-            "the interpretation or check coverage. This annotation never gates the action."
-        ),
-        "properties": {
-            "task_id": {"type": "string", "minLength": 1, "maxLength": 200},
-            "excerpt": {"type": "string", "minLength": 1, "maxLength": MAX_EXCERPT_CHARS},
-        },
-        "required": ["task_id", "excerpt"],
-        "additionalProperties": False,
-    }
-
-
 def _diagnostic(status: str, code: str) -> dict[str, Any]:
     # Do not echo a malformed or mismatched model-authored quotation as source evidence.
     return {"status": status, "diagnostics": [code],

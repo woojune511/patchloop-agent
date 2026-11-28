@@ -903,41 +903,6 @@ def _completion_guidance(
     }
 
 
-def _minimum_completion_calls(
-    gateway: DevToolGateway,
-    workflow_gate: str,
-    *,
-    visible_check_status: tuple[dict[str, Any], ...],
-    remaining_visible_check_ids: tuple[str, ...],
-    has_current_mutation_evidence: bool,
-    targeted_check_repair_required: bool = False,
-    targeted_mutation_repair_inspection: bool = False,
-    failed_mutation_pending: bool = False,
-) -> int:
-    # Legacy arguments remain callable, but a rejected optional mutation does not
-    # invalidate the rollback baseline or require another accepted mutation.
-    del (
-        targeted_check_repair_required,
-        targeted_mutation_repair_inspection,
-        failed_mutation_pending,
-    )
-    requires_mutation = workflow_gate == "needs_mutation" or any(
-        row["status"] == "FAIL" for row in visible_check_status
-    )
-    return completion_budget(
-        CompletionState(
-            check_count=len(registered_checks(gateway)),
-            remaining_check_count=len(remaining_visible_check_ids),
-            unused_check_count=0,
-            unrun_recoverable_check=False,
-            requires_mutation=requires_mutation,
-            anchor_available=has_current_mutation_evidence,
-            remaining_mutations=0,
-            mutation_retry_available=False,
-        )
-    ).minimum
-
-
 def _tool_policy(
     gateway: DevToolGateway,
     counters: _RunCounters,

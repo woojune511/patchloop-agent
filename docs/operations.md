@@ -9,11 +9,11 @@ The [history index](history/README.md) is evidence; past approvals authorize no 
 Use the [explicit request contract](../.agent/mini-swe.md):
 
 ```powershell
-uv run --locked python -m diagnostics.mini_swe --request C:/pt/<request>.json
+uv run --locked patchloop run --request C:/pt/<request>.json
 ```
 
-One fresh attempt per invocation. State and local verification below apply to both
-runtimes; later command/policy sections describe retained registered-tool paths.
+Run from the checkout. Mock requests use the Docker solver and native evaluator.
+The later command sections cover the retained registered-tool runtime.
 
 ## State and temporary workspaces
 
@@ -86,8 +86,8 @@ cap. No provider call was used to implement or locally validate this path.
 
 ## Explicitly approved live development
 
-A live invocation needs the exact checked-in `dev-train` task, model, credential
-file, repeat count and positive invocation-wide cap authorized by the user.
+Live `dev` needs an exact checked-in `dev-train` task, model, credential file, repeat
+count and positive invocation-wide cap authorized by the user.
 A documentation example, local PASS or remaining budget grants no additional run,
 retry or resume. Choose a bounded comparison only for a concrete causal question.
 
@@ -103,7 +103,7 @@ uv run patchloop task validate tasks/dev-train/<task>
 Task validation is an operator check; private task material and evaluator details
 must never enter coding-agent context.
 
-For the selected GPT-5.4 xhigh baseline, fill in the exact approved task, credential
+For a registered-tool GPT-5.4 xhigh run, fill in the exact approved task, credential
 file and cap before execution:
 
 ```powershell

@@ -369,12 +369,15 @@ def run(request):
         return solve(request, Agent, config, row, text, client)
 
 
+def run_request(path: Path):
+    return run(MiniRequest.model_validate_json(path.read_bytes()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", type=Path, required=True)
     args = parser.parse_args()
-    request = MiniRequest.model_validate_json(args.request.read_bytes())
-    result = run(request)
+    result = run_request(args.request)
     print(json.dumps(result, indent=2))
     return 1 if result["stop"] else 0
 

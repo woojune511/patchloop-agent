@@ -6,13 +6,13 @@
 
 [See a repair](https://woojune511.github.io/patchloop-agent/) ·
 [Design decisions](docs/product.md#design-choices-and-costs) ·
-[Results and limits](docs/evidence.md) · [Run locally](#try-it-without-an-api-key)
+[Results and limits](docs/evidence.md) · [Run locally](#run-mini-swe-locally)
 
 [![PatchLoop saved repair walkthrough](docs/showcase/preview.png)](https://woojune511.github.io/patchloop-agent/)
 
-New development starts from **mini-SWE-agent with isolated bash**; see the
+The main runtime uses **mini-SWE-agent with isolated bash**. See the
 [execution contract](.agent/mini-swe.md) and [current status](docs/current-status.md).
-Saved examples and registered-tool commands below describe earlier implementations.
+The saved repair examples were produced by the retained registered-tool runtime.
 
 ## A real repair, with the original evidence
 
@@ -38,20 +38,20 @@ Independent acceptance is **NOT_RUN**. These are saved results, not a live demo.
 
 ```mermaid
 flowchart LR
-    task[Public issue + source] --> loop[Inspect → edit → check]
-    loop --> patch[Patch + public evidence]
-    loop <--> journal[Durable run journal]
-    patch --> delivery[repair: return to user]
-    patch --> evaluator[dev: isolated evaluation]
+    task[Public issue + source] --> loop[mini-SWE in an isolated container]
+    loop --> patch[Explicit patch submission]
+    loop --> journal[Durable run journal]
+    patch --> cleanup[Remove solver container]
+    cleanup --> evaluator[Independent evaluation]
 ```
 
 Private evaluation stays outside the solver; public checks do not prove acceptance.
 
 | Engineering decision | Problem it addresses | Tradeoff / implementation |
 | --- | --- | --- |
-| Bind checks to the exact diff | A previous PASS must not validate a later edit | Extra rechecks; [tool gateway](patchloop/dev/tools.py) |
-| Recover actions by ID and input hash | Restarting must not repeat a completed edit or check | Uncertain state stops recovery; [journal](patchloop/dev/state.py) |
-| Admit cost immediately before a call | Work must fit the remaining invocation budget | A run may stop before solving; [cost admission](patchloop/dev/cost.py) |
+| Run bash in a disposable container | Keep repository commands away from host and evaluator inputs | [Container adapter](diagnostics/mini_swe_runtime.py) |
+| Journal each dispatch by action ID and input hash | Keep a record of the exact commands attempted | Fresh runs only; [journal](patchloop/dev/state.py) |
+| Admit cost immediately before a call | Work must fit the remaining invocation budget | A run may stop before solving; [counted model](diagnostics/mini_swe_runtime.py) |
 
 [Architecture and contract tests](docs/product.md)
 
@@ -81,42 +81,28 @@ held-out score or a causal comparison. Every run is `official=false`; general re
 improvement has not been established. [Evidence boundaries](docs/evidence.md) and
 [current decisions](docs/current-status.md) preserve failures and closed experiments.
 
-## Try it without an API key
+## Run mini-SWE locally
 
-Requires Git, Python 3.12+, and [uv](https://docs.astral.sh/uv/).
-Install the locked dependencies:
+Run from the checkout with Git, Python 3.12+, [uv](https://docs.astral.sh/uv/),
+and Docker. Use an [explicit request](.agent/mini-swe.md#explicit-execution-request)
+with a prepared public source, pinned upstream checkout, existing evaluator inputs
+and image, and a fresh state directory outside the repository.
 
 ```sh
-git clone https://github.com/woojune511/patchloop-agent.git
-cd patchloop-agent
 uv sync --extra dev --locked
+uv run --locked patchloop run --request /path/to/request.json
 ```
 
-PowerShell:
-
-```powershell
-$env:PATCHLOOP_STATE_ROOT = Join-Path $env:TEMP ('patchloop-' + [guid]::NewGuid().ToString('N'))
-uv run --locked patchloop dev --provider mock --task tasks/smoke/csv-quoted-newline/public.yaml --model mock-dev --repeat 1
-```
-
-Linux / macOS:
-
-```sh
-export PATCHLOOP_STATE_ROOT="$(mktemp -d)/state"
-uv run --locked patchloop dev --provider mock --task tasks/smoke/csv-quoted-newline/public.yaml --model mock-dev --repeat 1
-```
-
-This scripted smoke checks the tool loop through isolated evaluation, without a
-model service or Docker. Inspect the returned result and artifacts under
-`PATCHLOOP_STATE_ROOT`; mock evaluation is not autonomous repair or Docker safety
-evidence. See [public repair](examples/repair/README.md) for patch delivery and
-[operations](docs/operations.md) for tests, result fields, and approved live runs.
+Set `provider` to `mock` and supply `mock_commands` to exercise the mini runtime
+without an API key. For a Docker-free check, use the
+[registered-tool smoke](docs/operations.md#registered-tool-mock-end-to-end).
+The retained `repair` command supports [public patch delivery](examples/repair/README.md).
 
 ## Read the code
 
 - [mini runtime](diagnostics/mini_swe.py) and [adapters](diagnostics/mini_swe_runtime.py)
-- [Agent loop](patchloop/dev/runner.py), [model context](patchloop/dev/model_state.py), and [tools](patchloop/dev/tools.py)
-- [Public repair](patchloop/repair.py) and [before/after test comparison](patchloop/repair_verification.py)
+- [Registered-tool loop](patchloop/dev/runner.py) and [tool gateway](patchloop/dev/tools.py)
+- [Registered public repair](patchloop/repair.py) and [before/after test comparison](patchloop/repair_verification.py)
 - [Runtime and recovery tests](tests/) · [Documentation index](docs/README.md)
 
 Cross-run memory, held-out tuning, and claim execution are disabled. Historical

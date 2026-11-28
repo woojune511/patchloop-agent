@@ -22,7 +22,7 @@ from patchloop.dev.cost import (
 from patchloop.errors import ContractError, PatchLoopError
 from patchloop.task_loader import load_task_package
 
-app = typer.Typer(no_args_is_help=True, help="PatchLoop mutable development harness")
+app = typer.Typer(no_args_is_help=True, help="Run PatchLoop with the pinned mini-SWE agent.")
 task_app = typer.Typer(no_args_is_help=True, help="Validate tasks and prepare audited sources")
 app.add_typer(task_app, name="task")
 
@@ -31,7 +31,7 @@ def _emit(value: object) -> None:
     typer.echo(json.dumps(value, indent=2, ensure_ascii=False, default=str))
 
 
-def _guarded(operation: Callable[[], object]) -> None:
+def _guarded[T](operation: Callable[[], T]) -> T:
     try:
         value = operation()
     except ValidationError as exc:
@@ -42,6 +42,7 @@ def _guarded(operation: Callable[[], object]) -> None:
         _emit({"ok": False, "error": exc.code, "message": str(exc), "details": exc.details})
         raise typer.Exit(code=1) from exc
     _emit(value)
+    return value
 
 
 def _parse_cost(value: str | None) -> Decimal | None:
@@ -57,6 +58,25 @@ def _parse_cost(value: str | None) -> Decimal | None:
 
 
 @app.command()
+def run(
+    request: Annotated[Path, typer.Option("--request", exists=True, dir_okay=False,
+                                          help="Explicit mini-SWE execution request JSON.")],
+) -> None:
+    """Run one fresh development task with mini-SWE from the PatchLoop checkout."""
+    from patchloop.runtime import repository_root
+
+    def operation():
+        if not (repository_root() / "diagnostics/mini_swe.py").is_file():
+            raise ContractError("Run 'uv run --locked patchloop run' from the PatchLoop checkout")
+        from diagnostics.mini_swe import run_request
+
+        return run_request(request)
+
+    if _guarded(operation)["stop"]:
+        raise typer.Exit(code=1)
+
+
+@app.command(rich_help_panel="Registered-tool commands")
 def repair(
     request: Annotated[Path, typer.Option("--request", exists=True, dir_okay=False,
                                           help="Public repair execution request JSON.")],
@@ -67,7 +87,7 @@ def repair(
     _guarded(lambda: run_repair(load_repair_request(request)))
 
 
-@app.command("repair-verify")
+@app.command("repair-verify", rich_help_panel="Registered-tool commands")
 def repair_verify(
     request: Annotated[Path, typer.Option("--request", exists=True, dir_okay=False)],
     patch: Annotated[Path, typer.Option("--patch", exists=True, dir_okay=False)],
@@ -79,7 +99,7 @@ def repair_verify(
     _guarded(lambda: verify_repair(request, patch, state_root=state_root))
 
 
-@app.command()
+@app.command(rich_help_panel="Registered-tool commands")
 def dev(
     provider: Annotated[Literal["mock", "openai"], typer.Option("--provider")],
     task: Annotated[Path, typer.Option("--task", exists=True, dir_okay=False)],
@@ -206,7 +226,7 @@ def dev(
         typer.Option("--resume-run-id"),
     ] = None,
 ) -> None:
-    """Run the unofficial mutable dev-head lane."""
+    """Run an unofficial task with the retained registered-tool agent."""
 
     from patchloop.dev.contracts import DevRunRequest
     from patchloop.dev.dependency_sources import parse_cli_roots
