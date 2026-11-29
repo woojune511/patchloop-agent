@@ -52,8 +52,10 @@ reproduced the reported F0010 on both the base and that submitted patch.
 The [B rerun with Pylint available](history/2026-11-29-astroid-b-prepared-pylint.md)
 reproduced the CLI failure, fixed it, and passed both checked submission and
 independent native evaluation. The exact submitted patch also passed the CLI
-replay and the targeted symlink test. Live public-test-failure recovery remains
-unobserved.
+replay and the targeted symlink test. A [seeded B recovery](history/2026-11-29-astroid-seeded-submit-recovery.md)
+received a real symlink test failure in its first model request and revised the
+patch. The resubmission passed public regression, the F0010 CLI replay, and
+native evaluation. A public test failure during a fresh solve remains unobserved.
 The [caller trace](history/2026-11-29-astroid-cli-target-selection.md) located the
 missing initializer in Pylint's analysis target list after module-name fallback.
 A [literal-dot check](history/2026-11-29-astroid-literal-dot-cli-check.md) resolved
