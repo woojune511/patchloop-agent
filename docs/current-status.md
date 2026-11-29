@@ -70,6 +70,12 @@ delimiter requirement. The remaining gap is preserving interacting preconditions
 new success returns; fixing the supplied failure did not establish full correctness.
 That comparison has no established repair gain, native acceptance or transfer.
 
+On [SQLFluff #1625](history/2026-11-29-sqlfluff-1625-public-ansi-coverage.md),
+the registered rule suite passed the base and a historical patch that removes
+an existing ANSI `L031` warning. An existing CLI test outside the registered
+selection detected the missing warning. This establishes a test-selection gap
+for that patch before any fresh A/B solve.
+
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
 context change, inspect actual model inputs and subsequent actions; delivery alone
