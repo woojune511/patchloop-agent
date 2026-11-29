@@ -1,5 +1,6 @@
 # November mini-SWE investigations
 
+- [Astroid-1333 CLI replay on the submitted B patch](../2026-11-29-astroid-submitted-patch-cli-replay.md)
 - [Astroid-1333 checked submission with a larger allowance](../2026-11-29-mini-checked-submission-b80.md)
 - [Astroid-1333 checked submission pilot](../2026-11-29-mini-checked-submission-pilot.md)
 - [Feedback with standard limits: submissions and remaining regression](../2026-11-21-mini-feedback-standard-limits.md)

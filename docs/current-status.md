@@ -46,7 +46,9 @@ ended at the model-call limit before B called `submit()`. A submitted and passed
 the clean public recheck, with independent native FAIL. The
 [larger-allowance B follow-up](history/2026-11-29-mini-checked-submission-b80.md)
 submitted after two test-file scope rejections. Its clean public check passed and
-native acceptance failed. Live public-test-failure recovery remains unobserved.
+native acceptance failed. A [public CLI replay](history/2026-11-29-astroid-submitted-patch-cli-replay.md)
+reproduced the reported F0010 on both the base and B's submitted patch. Live
+public-test-failure recovery remains unobserved.
 
 The feedback follow-up with standard limits reached submission and passed all three
 planned public checks in both arms. A separate replay of an existing public boundary
