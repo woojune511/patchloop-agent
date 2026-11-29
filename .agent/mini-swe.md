@@ -42,6 +42,7 @@ manifest, allocation or machine-specific path is automatically selected.
   python-dotenv and platformdirs; the locked PatchLoop environment supplies the rest.
 - `prepared_source`: an existing audited `prepared-source.json` matching the public
   task repository/base.
+- `prepared_probe_dependencies`: [required for declared callers](mini-submit.md#public-callers).
 - `native_row`: an operator-only single-row SWE-bench JSON; repository, base and
   public issue must match. Its pinned image must already exist locally.
 - `native_python`: the existing pinned native SWE-bench interpreter. The unchanged

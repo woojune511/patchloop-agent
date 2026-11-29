@@ -12,6 +12,7 @@ from contextlib import contextmanager, suppress
 from decimal import Decimal
 from pathlib import Path
 
+from diagnostics import mini_swe_callers
 from diagnostics.mini_swe_evaluation import native_env
 from patchloop.agent.model import OpenAIResponsesAdapter
 from patchloop.agent.usage_diagnostics import provider_usage_evidence, usage_token_value
@@ -19,7 +20,7 @@ from patchloop.artifacts import ArtifactStore
 from patchloop.deadline import ExecutionDeadline, ExecutionDeadlineExceeded
 from patchloop.dev.cost import DevCostLedger, pricing_for_model
 from patchloop.dev.state import DevJournal
-from patchloop.util import sha256_json
+from patchloop.util import sha256_bytes, sha256_json
 
 MODEL = "gpt-5.4-mini-2026-03-17"
 FULL_MODEL = "gpt-5.4-2026-03-05"
@@ -406,6 +407,8 @@ class PublicContainer:
                 "git commit -qm base"
             )
             self.operator_command(setup, timeout=60)
+            if row.get("public_dependencies") is not None:
+                self.prepare_public_dependencies(row["public_dependencies"])
             if self.prepare_metadata_on_start:
                 self.prepare_metadata()
             self.journal.append("external_container_ready", {"name": self.name})
@@ -417,6 +420,30 @@ class PublicContainer:
         # Masking the workspace removes editable metadata used for plugin discovery.
         script = metadata_setup(self.row["public_module"])
         return self.operator_command("python -c " + shlex.quote(script))
+
+    def prepare_public_dependencies(self, dependencies):
+        archive = Path(dependencies["path"]).read_bytes()
+        if sha256_bytes(archive) != dependencies["archive_hash"]:
+            raise OperationalStop("prepared public dependency archive changed")
+        command(
+            ["docker", "exec", "-i", self.name, "tar", "-xf", "-", "-C", "/tmp"],
+            input=archive, timeout=self.deadline.bounded_timeout(60),
+        )
+        self.env["PYTHONUSERBASE"] = mini_swe_callers.USER_BASE
+        script = mini_swe_callers.setup_script(dependencies["python"], dependencies["callers"])
+        try:
+            self.operator_command(script)
+        except subprocess.CalledProcessError as exc:
+            output = (exc.stdout or b"").decode("utf-8", "replace")
+            self.journal.append("external_public_dependencies_failed", {
+                "name": self.name, "returncode": exc.returncode,
+                "output_hash": self.store.put_text(output).content_hash,
+            })
+            raise
+        self.env["PATH"] = f"{mini_swe_callers.COMMANDS}:{self.env['PATH']}"
+        self.journal.append("external_public_dependencies_ready", {
+            "name": self.name, "archive_hash": dependencies["archive_hash"],
+        })
 
     def operator_command(self, script, *, timeout=60):
         args = ["docker", "exec", "-w", self.workdir]

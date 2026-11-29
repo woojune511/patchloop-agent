@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ from typer.testing import CliRunner
 
 from diagnostics import mini_swe as mini
 from diagnostics import mini_swe_review as fixed_review
+from diagnostics.mini_swe_callers import archive_dependencies
 from patchloop.artifacts import ArtifactStore
 from patchloop.cli import app
 from patchloop.deadline import ExecutionDeadline
@@ -454,3 +456,37 @@ def test_repository_state_root_is_rejected_before_any_container_or_provider(tmp_
     with pytest.raises(ValueError, match="external"):
         mini.prepare(req)
     upstream.assert_not_called()
+
+
+@pytest.mark.parametrize("checked_submit", [False, True])
+def test_missing_task_caller_snapshot_stops_before_environment_setup(
+    tmp_path, monkeypatch, checked_submit,
+):
+    task = repository_root() / "tasks/dev-train/current-dev20/13/public.yaml"
+    req = request(tmp_path, task=task, check_on_submit=checked_submit)
+    upstream = Mock()
+    monkeypatch.setattr(mini, "load_upstream", upstream)
+    with pytest.raises(ValueError, match="task declares public callers"):
+        mini.prepare(req)
+    upstream.assert_not_called()
+    assert not req.state_root.exists()
+
+
+def test_caller_archive_hash_ignores_copy_times(tmp_path):
+    times = iter([1_000_000_000, 1_100_000_000])
+
+    def copy_snapshot(*, target):
+        target.mkdir()
+        package = target / "caller.py"
+        package.write_bytes(b"public dependency")
+        stamp = next(times)
+        os.utime(package, (stamp, stamp))
+        os.utime(target, (stamp, stamp))
+
+    dependencies = SimpleNamespace(verify=copy_snapshot)
+    archives = []
+    for name in ("A", "B"):
+        run = tmp_path / name
+        run.mkdir()
+        archives.append(archive_dependencies(dependencies, run).read_bytes())
+    assert archives[0] == archives[1]

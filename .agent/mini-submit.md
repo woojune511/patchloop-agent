@@ -23,3 +23,12 @@ after submission and solver cleanup.
 
 Bash and check observations label omitted output and retain the bounded capture in
 the external artifact store.
+
+## Public callers
+
+For a task with `caller_requirements`, pass its prepared probe dependency
+descriptor as `prepared_probe_dependencies`. Use a snapshot for the same public
+base, platform and Python major/minor. See [dependency preparation](prepared-probe-dependencies.md).
+The operator verifies and copies the snapshot into each isolated solver and
+public-check container. It verifies declared imports and versions and creates
+Linux launchers for their console entry points before the first model call.

@@ -15,6 +15,7 @@ An explicit `check_on_submit` mode checks each candidate on a fresh public base
 and returns test failures to the same solving loop. It prompts for source-only
 submission and temporary tests in `/tmp`. The default request remains
 the pinned mini-SWE comparison path.
+Both modes require a verified dependency snapshot for task-declared public callers.
 The [registered-tool guide](../.agent/guide.md) applies to retained `dev`/`repair`
 commands. New registered-tool turns offer `edit_files` for mutations, and prior
 `replace_text` receipts retain their recovery path.

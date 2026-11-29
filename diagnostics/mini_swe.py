@@ -18,6 +18,7 @@ import yaml
 from pydantic import Field, model_validator
 
 from diagnostics import mini_swe_evaluation as evaluation
+from diagnostics.mini_swe_callers import archive_dependencies
 from diagnostics.mini_swe_runtime import (
     FULL_MODEL,
     MODEL,
@@ -34,6 +35,7 @@ from patchloop.contracts import RegisteredCheck, StrictModel
 from patchloop.deadline import ExecutionDeadline, ExecutionDeadlineExceeded
 from patchloop.dev.state import DevJournal
 from patchloop.environment import load_exact_openai_api_key
+from patchloop.prepared_probe_dependencies import load_dependencies, read_descriptor
 from patchloop.prepared_source import admission_hash, load_source
 from patchloop.repository import DiffSummary, _parse_numstat
 from patchloop.runtime import git_commit, repository_root, runtime_content_hash
@@ -46,6 +48,7 @@ RUNTIME_FILES = (
     "diagnostics/mini_swe.py",
     "diagnostics/mini_swe_evaluation.py",
     "diagnostics/mini_swe_runtime.py",
+    "diagnostics/mini_swe_callers.py",
     "diagnostics/swebench_lite_native.py",
 )
 
@@ -89,6 +92,9 @@ class MiniRequest(StrictModel):
     task: Path
     upstream: Path
     prepared_source: Path
+    prepared_probe_dependencies: Path | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
     native_row: Path
     native_python: Path
     public_module: str = Field(pattern=r"^[a-zA-Z_]\w*(\.[a-zA-Z_]\w*)*$")
@@ -217,6 +223,9 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
         raise ValueError("unsupported exact model snapshot")
     if request.check_on_submit and (not public.visible_checks or instance_template is not None):
         raise ValueError("checked submission requires a solving task with registered public checks")
+    dependency_path = request.prepared_probe_dependencies
+    if public.caller_requirements and dependency_path is None:
+        raise ValueError("task declares public callers; supply prepared_probe_dependencies")
     if request.provider == "openai":
         # A fresh exact request supplies scope; old authorization files are never consulted.
         load_exact_openai_api_key(request.env_file)
@@ -231,12 +240,22 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     inputs = [task_path, request.upstream.resolve(), request.prepared_source.resolve(),
               request.native_row.resolve(), request.native_python.resolve()]
     inputs.extend(Path(path).resolve() for path in extra_inputs)
+    if dependency_path is not None:
+        dependency_path = dependency_path.resolve()
+        inputs.append(dependency_path)
+        if root.is_relative_to(dependency_path.parent / "site-packages"):
+            raise ValueError("run state must stay outside prepared public dependencies")
     if request.env_file is not None:
         inputs.append(request.env_file.resolve())
     if root.is_relative_to(repo) or any(path.is_relative_to(root) for path in inputs):
         raise ValueError("run state must be external and separate from every input")
     if root.exists():
         raise ValueError("fresh state root required; uncertain actions are never replayed")
+
+    dependencies = None
+    if dependency_path is not None:
+        _, identity = read_descriptor(dependency_path)
+        dependencies = load_dependencies(dependency_path, public, identity)
 
     Agent = load_upstream(request.upstream.resolve())
     config = yaml.safe_load(
@@ -276,6 +295,10 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     inspection = json.loads(command(["docker", "image", "inspect", image]).stdout)[0]
     if inspection["Config"].get("Volumes"):
         raise ValueError("image-declared volumes are unsupported")
+    if dependencies is not None:
+        platform = f"{inspection['Os']}/{inspection['Architecture']}"
+        if platform != dependencies.identity.platform:
+            raise ValueError("task image platform differs from prepared public dependencies")
     grader = evaluation.native_identity(request.native_python)
 
     root.mkdir(parents=True, exist_ok=False)
@@ -295,6 +318,19 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     if request.check_on_submit:
         row["public_task"] = public
     text = evaluation.task_text(public, check_on_submit=request.check_on_submit)
+    if dependencies is not None:
+        caller_archive = archive_dependencies(dependencies, root)
+        row["public_dependencies"] = {
+            "path": str(caller_archive),
+            "archive_hash": sha256_bytes(caller_archive.read_bytes()),
+            "python": dependencies.identity.python,
+            "callers": [(*caller.requirement.split("=="), caller.source_root)
+                        for caller in public.caller_requirements],
+        }
+        if public.caller_requirements:
+            text += "\nPrepared public callers: " + ", ".join(
+                caller.requirement for caller in public.caller_requirements
+            ) + ".\n"
     (root / "task.txt").write_bytes(text.encode("utf-8"))
     _write_once(root / "config.json", config)
     manifest = {
@@ -310,6 +346,12 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
         "native_row_hash": sha256_bytes(native_bytes),
         "native_identity": grader, "image_id": inspection["Id"], "config_hash": sha256_json(config),
     }
+    if dependencies is not None:
+        manifest["public_dependencies"] = {
+            "identity": dependencies.identity.model_dump(mode="json"),
+            "archive_hash": row["public_dependencies"]["archive_hash"],
+            "callers": [caller.requirement for caller in public.caller_requirements],
+        }
     _write_once(root / "manifest.json", manifest)
     DevJournal(root, "run_dev_mini").append(
         "mini_prepared", {"manifest_hash": sha256_json(manifest)}
