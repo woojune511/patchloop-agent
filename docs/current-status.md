@@ -53,13 +53,15 @@ The [caller trace](history/2026-11-29-astroid-cli-target-selection.md) located t
 missing initializer in Pylint's analysis target list after module-name fallback.
 A [literal-dot check](history/2026-11-29-astroid-literal-dot-cli-check.md) resolved
 only `.` on the public base and removed F0010 while restoring `file.py` analysis.
+That operator-authored patch also [passed public regression, the symlink case,
+and independent native evaluation](history/2026-11-29-astroid-literal-dot-acceptance.md).
 
 The feedback follow-up with standard limits reached submission and passed all three
 planned public checks in both arms. A separate replay of an existing public boundary
 case passed original/A but failed B: its trailing-match helper bypasses the minimum
 delimiter requirement. The remaining gap is preserving interacting preconditions on
 new success returns; fixing the supplied failure did not establish full correctness.
-No comparative repair gain, native acceptance or transfer has been established.
+That comparison has no established repair gain, native acceptance or transfer.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a

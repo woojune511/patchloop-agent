@@ -1,5 +1,6 @@
 # November mini-SWE investigations
 
+- [Astroid-1333 validation of the literal-dot patch](../2026-11-29-astroid-literal-dot-acceptance.md)
 - [Astroid-1333 literal dot search-root check](../2026-11-29-astroid-literal-dot-cli-check.md)
 - [Astroid-1333 CLI target selection](../2026-11-29-astroid-cli-target-selection.md)
 - [Astroid-1333 CLI replay on the submitted B patch](../2026-11-29-astroid-submitted-patch-cli-replay.md)
