@@ -99,6 +99,12 @@ text. An [operator control](history/2026-11-29-sqlfluff-1625-wording-control.md)
 changed only the message in B. The independent grader passed, and the original
 public CLI test failed on the new wording.
 
+The [pydicom #1413 mini trajectory replay](history/2026-11-30-pydicom-1413-mini-submission.md)
+found a numeric-list repair that left the reported byte input class broken.
+The public checks passed on both base and submission. The byte-splitting
+source was delivered before the edit, and a one-byte public replay exposed
+the missed distinction.
+
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
 context change, inspect actual model inputs and subsequent actions; delivery alone
