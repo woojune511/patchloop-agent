@@ -37,6 +37,9 @@ Fresh registered `dev` uses `current`. Repair and diagnostics retain the
 - Standard limits: 40 model calls, 100 bash actions, 1,470 solver seconds; no edit cap.
 - Solver bash stays in the isolated public container: no host mounts, credentials,
   private evaluator inputs, Docker socket or network access.
+- The host streams complete Bash scripts over stdin. The
+  [DeepSWE mock A/B](history/2026-11-29-deepswe-mini-windows-transport.md) verified
+  long UTF-8 commands, public checks and both submission paths on Windows.
 - Explicit submission precedes cleanup and independent grading. Limits do not
   authorize host-side patch capture or grading an unsubmitted working tree.
 

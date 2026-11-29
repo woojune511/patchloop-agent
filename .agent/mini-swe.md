@@ -79,10 +79,10 @@ provide integration evidence only; the result labels the candidate `scripted_moc
 The operator creates a fresh public source archive with synthetic one-commit Git
 history and no remotes. No host directory or Docker socket is mounted. Networking
 is disabled; root is read-only; `/testbed` and `/tmp` are bounded writable tmpfs.
-Capabilities are dropped, privilege gain is disabled, and CPU/memory/PIDs/time are
-bounded. Agent command output is drained with bounded buffers and a 1 MB result limit;
-overflow or uncertain pipe cleanup stops the run rather than accepting a partial
-submission. The environment is checked before the first model call.
+Drop capabilities, disable privilege gain and bound CPU, memory, PIDs and time.
+Verify isolation before model calls. Bash reads complete NUL-terminated UTF-8
+scripts over stdin, then resets stdin to `/dev/null` before execution. Capture
+output with a 1 MB limit. Stop on overflow or uncertain pipe cleanup.
 
 API keys remain in the host model client. Actual input is counted before generation,
 cost is reserved and settled, SDK retries are zero, and uncertainty stops execution.

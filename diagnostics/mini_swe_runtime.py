@@ -38,6 +38,13 @@ SUBMIT_TOOL = {
     "strict": True,
 }
 
+# Read the complete script before evaluating it. Commands retain empty stdin.
+_STDIN_SCRIPT_LOADER = (
+    "IFS= read -r -d '' _patchloop_script || exit 1\n"
+    "exec </dev/null\n"
+    'eval -- "$_patchloop_script"'
+)
+
 
 class OperationalStop(RuntimeError):
     """Stop the entire panel, including after missing usage or uncertain cleanup."""
@@ -445,14 +452,25 @@ class PublicContainer:
             "name": self.name, "archive_hash": dependencies["archive_hash"],
         })
 
-    def operator_command(self, script, *, timeout=60):
-        args = ["docker", "exec", "-w", self.workdir]
+    def _script_invocation(self, script, timeout):
+        payload = script.encode("utf-8")
+        if b"\0" in payload:
+            raise ValueError("embedded null byte")
+        args = ["docker", "exec", "-i", "-w", self.workdir]
+        if user := getattr(self, "execution_user", None):
+            args.extend(["--user", user])
         for key, value in self.env.items():
             args.extend(["-e", f"{key}={value}"])
         # timeout runs inside the container: killing docker.exe alone leaves bash alive.
         seconds = max(1, int(self.deadline.bounded_timeout(timeout)))
-        args.extend([self.name, "timeout", "-k", "2", str(seconds), "bash", "-c", script])
-        return command(args, timeout=seconds + 8, merge=True)
+        args.extend([
+            self.name, "timeout", "-k", "2", str(seconds), "bash", "-c", _STDIN_SCRIPT_LOADER,
+        ])
+        return args, payload + b"\0", seconds + 8
+
+    def operator_command(self, script, *, timeout=60):
+        args, payload, host_timeout = self._script_invocation(script, timeout)
+        return command(args, input=payload, timeout=host_timeout, merge=True)
 
     def start_action(self, action, tool):
         from minisweagent.exceptions import LimitsExceeded

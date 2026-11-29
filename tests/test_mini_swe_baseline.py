@@ -346,11 +346,13 @@ def test_metadata_setup_imports_pyproject_only_repository_without_setup_command(
 def test_container_has_no_host_mount_and_cleans_exact_identity(monkeypatch, tmp_path,
                                                               limits, lifetime):
     calls = []
+    inputs = []
     archive = tmp_path / "source.tar"
     archive.write_bytes(b"public archive")
 
     def fake(args, **kwargs):
         calls.append(args)
+        inputs.append(kwargs.get("input"))
         return SimpleNamespace(stdout=b"", stderr=b"", returncode=0)
 
     monkeypatch.setattr(runtime, "command", fake)
@@ -371,7 +373,9 @@ def test_container_has_no_host_mount_and_cleans_exact_identity(monkeypatch, tmp_
     assert "--read-only" in launch and "--cap-drop=ALL" in launch
     assert "--volume" not in launch and "--mount" not in launch
     assert any(str(x).startswith("/testbed:rw,") for x in launch)
-    assert "git init" in calls[2][-1] and "git commit" in calls[2][-1]
+    assert calls[2][:3] == ["docker", "exec", "-i"]
+    assert b"git init" in inputs[2] and b"git commit" in inputs[2]
+    assert inputs[2].endswith(b"\0")
     env.cleanup()
     env.cleanup()
     assert [c for c in calls if c[:3] == ["docker", "rm", "-f"]] == [

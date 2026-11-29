@@ -112,13 +112,14 @@ def capture_process(
     command: list[str], *, timeout: float, output_limit_bytes: int,
     cwd: Path | None = None, env: dict[str, str] | None = None,
     execution_targets: dict | None = None, deadline: ExecutionDeadline | None = None,
-    cleanup: Callable[[float], bool] | None = None,
+    cleanup: Callable[[float], bool] | None = None, stdin: BinaryIO | None = None,
 ) -> CapturedProcess:
     """Run once, drain past the public cap, and bound launcher/pipe teardown.
 
     The owner callback runs inside the same cleanup budget before pipe joins. A
     Docker container can otherwise keep inherited pipes open after its CLI exits.
     An unjoined reader or failed close is uncertainty, never a semantic verdict.
+    The caller owns any input file supplied as stdin.
     """
 
     collector = OutputCollector(output_limit_bytes, execution_targets)
@@ -134,7 +135,8 @@ def capture_process(
         if deadline is not None:
             deadline.check()
         process = subprocess.Popen(
-            command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+            command, cwd=cwd, env=env, stdin=stdin, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, bufsize=0,
         )
         assert process.stdout is not None and process.stderr is not None
         for name, stream in (("stdout", process.stdout), ("stderr", process.stderr)):

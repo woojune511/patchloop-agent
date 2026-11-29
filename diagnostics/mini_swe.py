@@ -12,6 +12,7 @@ import time
 from contextlib import nullcontext
 from decimal import Decimal
 from pathlib import Path
+from tempfile import TemporaryFile
 from typing import Literal
 
 import yaml
@@ -138,19 +139,16 @@ class BashEnvironment(PublicContainer):
         return self.capture_command(script, timeout=timeout)
 
     def capture_command(self, script, *, timeout, output_limit=1_000_000, check_output=True):
-        seconds = max(1, int(self.deadline.bounded_timeout(timeout)))
-        args = ["docker", "exec", "-w", self.workdir]
-        if user := getattr(self, "execution_user", None):
-            args.extend(["--user", user])
-        for key, value in self.env.items():
-            args.extend(["-e", f"{key}={value}"])
-        args.extend([self.name, "timeout", "-k", "2", str(seconds), "bash", "-c", script])
-
         try:
-            outcome = capture_process(
-                args, timeout=seconds + 8, output_limit_bytes=output_limit,
-                env=evaluation.native_env(),
-            )
+            args, payload, host_timeout = self._script_invocation(script, timeout)
+            # File-backed input lets the capture drain both output pipes without a writer.
+            with TemporaryFile() as stdin:
+                stdin.write(payload)
+                stdin.seek(0)
+                outcome = capture_process(
+                    args, timeout=host_timeout, output_limit_bytes=output_limit,
+                    env=evaluation.native_env(), stdin=stdin,
+                )
         except BaseException:
             self.cleanup()
             raise

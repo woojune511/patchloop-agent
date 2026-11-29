@@ -32,7 +32,7 @@ def test_review_commands_use_unprivileged_container_user(tmp_path, monkeypatch):
     env.operator_command("git diff")
     args = capture.call_args.args[0]
     assert args[args.index("--user") + 1] == "65534:65534"
-    assert args[-3:] == ["bash", "-c", "git diff"]
+    assert args[:3] == ["docker", "exec", "-i"] and "git diff" not in args
 
 
 @pytest.mark.parametrize("failure", [None, "patch_changed", "billing_unknown", "no_probe"])

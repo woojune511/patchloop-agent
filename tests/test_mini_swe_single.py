@@ -206,15 +206,30 @@ def shell(tmp_path, monkeypatch):
 
 
 def test_shell_stays_in_container_and_success_keeps_it_alive(shell):
-    env, _, capture = shell
-    script = "python -c 'print(1)' && git diff"
+    env, outcome, capture = shell
+    script = "# " + "x" * 39_542 + "\npython -c 'print(1)' && git diff\n"
+
+    def run(*_, stdin, **kwargs):
+        assert stdin.read() == script.encode("utf-8") + b"\0"
+        return outcome
+
+    capture.side_effect = run
     assert env.operator_command(script).stdout == b"ok\n"
     args = capture.call_args.args[0]
-    assert args[:4] == ["docker", "exec", "-w", "/testbed"]
-    assert args[-3:] == ["bash", "-c", script] and "owned-container" in args
+    assert args[:5] == ["docker", "exec", "-i", "-w", "/testbed"]
+    assert script not in args and "owned-container" in args
+    assert capture.call_args.kwargs["stdin"].closed
     assert "OPENAI_API_KEY" not in capture.call_args.kwargs["env"]
     assert capture.call_args.kwargs["output_limit_bytes"] == 1_000_000
     env.cleanup.assert_not_called()
+
+
+def test_embedded_null_is_rejected_before_shell_dispatch(shell):
+    env, _, capture = shell
+    with pytest.raises(ValueError, match="embedded null byte"):
+        env.operator_command("echo before\0echo after")
+    capture.assert_not_called()
+    env.cleanup.assert_called_once()
 
 
 @pytest.mark.parametrize("flag", ["timed_out", "truncated", "cleanup_failed"])
