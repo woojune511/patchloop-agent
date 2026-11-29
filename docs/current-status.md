@@ -116,8 +116,11 @@ OV JSON failure that is separate from the reported OL save path.
 
 In the [DeepSWE Adaptix diagnostic](history/2026-11-30-deepswe-adaptix-baseline.md),
 the current B checked alias-only loading and key conflicts locally, then reached
-the model-call limit before submitting. The exact ExtraForbid combination and
-candidate acceptance remain unverified.
+the model-call limit before submitting. An
+[operator reconstruction](history/2026-11-30-deepswe-adaptix-reconstruction.md)
+matched the recorded diff and passed the public ExtraForbid and conflict
+probes. Independent grading passed 43/44 feature and 2,738/2,738 preservation
+cases. The live attempt remains unsubmitted.
 The [request audit](history/2026-11-30-deepswe-adaptix-call-cutoff.md) confirmed
 that passing local results reached the model, while no request reported the
 call ceiling or remaining calls.
