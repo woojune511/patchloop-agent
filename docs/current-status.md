@@ -104,11 +104,12 @@ found a numeric-list repair that left the reported byte input class broken.
 The public checks passed on both base and submission. The byte-splitting
 source was delivered before the edit, and a one-byte public replay exposed
 the missed distinction.
-Checked submission now gives the solver a conditional instruction to check the
-link between a different failing input and the reported behavior. Reproduction
-remains optional for submission. The effect on live solving is unmeasured.
-Provider-free checks verified the B-only first-request change and a scripted
-submission through isolated evaluation.
+Checked submission gives the solver a conditional instruction to check the link
+between a different failing input and the reported behavior. Reproduction
+remains optional. In the [pydicom prompt pair](history/2026-11-30-pydicom-1413-b-guidance-ab.md),
+both fresh solves observed the byte split, submitted on their first attempt, and
+passed the public byte replay and native grading. One pair showed no advantage
+for the added instruction on this task.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
