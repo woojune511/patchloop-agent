@@ -51,6 +51,8 @@ reproduced the reported F0010 on both the base and B's submitted patch. Live
 public-test-failure recovery remains unobserved.
 The [caller trace](history/2026-11-29-astroid-cli-target-selection.md) located the
 missing initializer in Pylint's analysis target list after module-name fallback.
+A [literal-dot check](history/2026-11-29-astroid-literal-dot-cli-check.md) resolved
+only `.` on the public base and removed F0010 while restoring `file.py` analysis.
 
 The feedback follow-up with standard limits reached submission and passed all three
 planned public checks in both arms. A separate replay of an existing public boundary
