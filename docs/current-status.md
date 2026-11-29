@@ -118,6 +118,9 @@ In the [DeepSWE Adaptix diagnostic](history/2026-11-30-deepswe-adaptix-baseline.
 the current B checked alias-only loading and key conflicts locally, then reached
 the model-call limit before submitting. The exact ExtraForbid combination and
 candidate acceptance remain unverified.
+The [request audit](history/2026-11-30-deepswe-adaptix-call-cutoff.md) confirmed
+that passing local results reached the model, while no request reported the
+call ceiling or remaining calls.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
