@@ -45,11 +45,13 @@ Fresh registered `dev` uses `current`. Repair and diagnostics retain the
 
 ## Unresolved problems and next-work criterion
 
-The [live DeepSWE mashumaro A/B](history/2026-11-29-deepswe-mashumaro-response-timeout.md)
-stopped when A hit the 180-second provider response timeout. The last request's
-billing is unknown, so B was never started. No patch reached public or native
-checks. Mini requests now support `response_timeout_seconds` to allow longer
-responses within the run deadline.
+The [first live DeepSWE mashumaro A/B](history/2026-11-29-deepswe-mashumaro-response-timeout.md)
+stopped at the 180-second response timeout with the last request's billing
+unknown. In the [360-second follow-up](history/2026-11-30-deepswe-mashumaro-live-ab.md)
+both submitted and passed public checks. A passed 63/66 independent feature
+cases and B passed 66/66. B's only `submit()` passed its public check on the
+first attempt. This pair observed no failed-check recovery and does not isolate
+the effect of checked submission on the feature score.
 
 The [Astroid checked submission pilot](history/2026-11-29-mini-checked-submission-pilot.md)
 ended at the model-call limit before B called `submit()`. A submitted and passed
