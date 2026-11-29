@@ -76,7 +76,9 @@ an existing ANSI `L031` warning. An existing CLI test outside the registered
 selection detected the missing warning. A [fresh A/B with that CLI test](history/2026-11-29-sqlfluff-1625-cli-ab.md)
 gave both agents the same two checks. Both ran the CLI test during solving and
 submitted patches that preserved the ANSI warning, fixed the reported TSQL
-example, and passed both public checks. Both failed independent evaluation.
+example, and passed both public checks. A [failure audit](history/2026-11-29-sqlfluff-1625-cli-message-audit.md)
+traced both independent failures to the same CLI test's updated expected warning
+text. The public base test asserts the original wording.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
