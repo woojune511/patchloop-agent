@@ -49,6 +49,8 @@ submitted after two test-file scope rejections. Its clean public check passed an
 native acceptance failed. A [public CLI replay](history/2026-11-29-astroid-submitted-patch-cli-replay.md)
 reproduced the reported F0010 on both the base and B's submitted patch. Live
 public-test-failure recovery remains unobserved.
+The [caller trace](history/2026-11-29-astroid-cli-target-selection.md) located the
+missing initializer in Pylint's analysis target list after module-name fallback.
 
 The feedback follow-up with standard limits reached submission and passed all three
 planned public checks in both arms. A separate replay of an existing public boundary
