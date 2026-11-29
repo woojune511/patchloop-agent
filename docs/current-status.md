@@ -104,6 +104,11 @@ found a numeric-list repair that left the reported byte input class broken.
 The public checks passed on both base and submission. The byte-splitting
 source was delivered before the edit, and a one-byte public replay exposed
 the missed distinction.
+Checked submission now gives the solver a conditional instruction to check the
+link between a different failing input and the reported behavior. Reproduction
+remains optional for submission. The effect on live solving is unmeasured.
+Provider-free checks verified the B-only first-request change and a scripted
+submission through isolated evaluation.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a

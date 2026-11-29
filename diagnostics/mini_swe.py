@@ -77,6 +77,14 @@ Use bash to inspect, edit, and run any checks you need. Keep temporary files in 
 Submit source changes only and keep the repository's test files unchanged.
 Write any new reproduction scripts or tests in /tmp and run them with bash.
 Stage any intended new source file with git add -N.
+
+If the reported example does not fail on the original code, or if you observe a
+similar failure with a different input type or entry point, try one small check
+before relying on that failure to justify a fix. Preserve the relevant input
+conditions from the issue or check where both paths reach the same incorrect
+state. If you cannot confirm the connection, continue using source evidence and
+treat the original behavior as unverified.
+
 When you judge the issue resolved, call submit() on its own. It checks your current
 patch against all required public checks in a clean environment. If a check fails,
 use the returned result to continue working and call submit() again when ready.

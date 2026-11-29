@@ -8,6 +8,12 @@ tests and reproductions in `/tmp`. The solver's task projection omits the additi
 test allowance. Stage intended new source files with `git add -N`.
 In mock mode, use `{"name":"submit"}` in `mock_commands` for a scripted tool call.
 
+The solver prompt suggests a small check if the reported example passes on the
+original code or a different input or entry point produces a similar failure.
+It asks the solver to preserve the relevant issue conditions or find where
+both paths reach the same incorrect state. Reproduction remains optional for
+submission.
+
 The operator captures the patch against the initial source and streams its exact
 bytes to a fresh public container. It applies the patch, validates scope and test
 policy, prepares the project, and runs all registered public checks at `/workspace`
