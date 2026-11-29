@@ -73,8 +73,10 @@ That comparison has no established repair gain, native acceptance or transfer.
 On [SQLFluff #1625](history/2026-11-29-sqlfluff-1625-public-ansi-coverage.md),
 the registered rule suite passed the base and a historical patch that removes
 an existing ANSI `L031` warning. An existing CLI test outside the registered
-selection detected the missing warning. This establishes a test-selection gap
-for that patch before any fresh A/B solve.
+selection detected the missing warning. A [fresh A/B with that CLI test](history/2026-11-29-sqlfluff-1625-cli-ab.md)
+gave both agents the same two checks. Both ran the CLI test during solving and
+submitted patches that preserved the ANSI warning, fixed the reported TSQL
+example, and passed both public checks. Both failed independent evaluation.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
