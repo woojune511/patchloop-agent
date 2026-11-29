@@ -52,6 +52,9 @@ both submitted and passed public checks. A passed 63/66 independent feature
 cases and B passed 66/66. B's only `submit()` passed its public check on the
 first attempt. This pair observed no failed-check recovery and does not isolate
 the effect of checked submission on the feature score.
+The [mashumaro patch diagnosis](history/2026-11-30-deepswe-mashumaro-alias-diagnosis.md)
+traced all three misses to field renames on aliased children. A public-input
+probe discriminated the submitted patches where the registered checks did not.
 
 The [Astroid checked submission pilot](history/2026-11-29-mini-checked-submission-pilot.md)
 ended at the model-call limit before B called `submit()`. A submitted and passed
