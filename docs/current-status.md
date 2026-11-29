@@ -114,6 +114,11 @@ The [setter-only replay](history/2026-11-30-pydicom-1413-guidance-scope.md)
 passed the same checks. The guidance run expanded its patch after observing an
 OV JSON failure that is separate from the reported OL save path.
 
+In the [DeepSWE Adaptix diagnostic](history/2026-11-30-deepswe-adaptix-baseline.md),
+the current B checked alias-only loading and key conflicts locally, then reached
+the model-call limit before submitting. The exact ExtraForbid combination and
+candidate acceptance remain unverified.
+
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
 context change, inspect actual model inputs and subsequent actions; delivery alone
