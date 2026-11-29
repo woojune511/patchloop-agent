@@ -21,6 +21,7 @@ from pydantic import Field, model_validator
 from diagnostics import mini_swe_evaluation as evaluation
 from diagnostics.mini_swe_callers import archive_dependencies
 from diagnostics.mini_swe_runtime import (
+    DEFAULT_RESPONSE_TIMEOUT_SECONDS,
     FULL_MODEL,
     MODEL,
     UPSTREAM_REVISION,
@@ -107,6 +108,10 @@ class MiniRequest(StrictModel):
     max_model_calls: int = Field(default=40, ge=1)
     max_actions: int = Field(default=100, ge=1)
     solver_seconds: int = Field(default=1470, ge=1, le=3600)
+    response_timeout_seconds: int = Field(
+        default=DEFAULT_RESPONSE_TIMEOUT_SECONDS, gt=0,
+        exclude_if=lambda value: value == DEFAULT_RESPONSE_TIMEOUT_SECONDS,
+    )
     review: Literal["none", "branch-contract", "assumption-falsification"] = "none"
     check_on_submit: bool = False
     mock_commands: list[str | MockSubmit] | None = None
@@ -531,7 +536,8 @@ def solve(request, Agent, config, row, text, client=None):
     else:
         model = CountedModel(client, config["model"], root, deadline, model=request.model,
                              cap_usd=request.max_cost_usd, max_calls=request.max_model_calls,
-                             check_on_submit=request.check_on_submit)
+                             check_on_submit=request.check_on_submit,
+                             response_timeout_seconds=request.response_timeout_seconds)
     env = agent = None
     result = {
         "official": False, "claim_eligible": False, "provider": request.provider,
@@ -601,8 +607,10 @@ def run(request):
     if request.provider == "openai":
         from openai import OpenAI
 
-        client = OpenAI(api_key=load_exact_openai_api_key(request.env_file), max_retries=0,
-                        base_url="https://api.openai.com/v1", timeout=180)
+        client = OpenAI(
+            api_key=load_exact_openai_api_key(request.env_file), max_retries=0,
+            base_url="https://api.openai.com/v1", timeout=request.response_timeout_seconds,
+        )
     else:
         client = None
     with client if client is not None else nullcontext():

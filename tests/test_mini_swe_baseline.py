@@ -114,6 +114,21 @@ def test_count_exact_input_before_dispatch_and_settle(mini_protocol, tmp_path):
     assert adapter.calls == 1
 
 
+@pytest.mark.parametrize(("limits", "remaining", "expected"), [
+    ({}, 500, 180),
+    ({"response_timeout_seconds": 360}, 500, 360),
+    ({"response_timeout_seconds": 360}, 240, 240),
+])
+def test_response_timeout_is_bounded_by_solver_deadline(
+    mini_protocol, tmp_path, limits, remaining, expected,
+):
+    adapter = model(tmp_path, **limits)
+    adapter.deadline = ExecutionDeadline.from_remaining(remaining, clock=lambda: 0)
+    adapter.query([])
+    assert adapter.client.responses.create.call_args.kwargs["timeout"] == expected
+    assert adapter.client.responses.input_tokens.count.call_args.kwargs["timeout"] == 120
+
+
 def test_insufficient_budget_never_dispatches(mini_protocol, tmp_path):
     adapter = model(tmp_path)
     adapter.ledger.spent_nanos = adapter.ledger.cap_nanos - 10

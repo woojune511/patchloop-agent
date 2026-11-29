@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-11-29. Source owns behavior. Historical reports record earlier decisions.
+Updated: 2026-11-30. Source owns behavior. Historical reports record earlier decisions.
 
 ## Active decision
 
@@ -48,7 +48,8 @@ Fresh registered `dev` uses `current`. Repair and diagnostics retain the
 The [live DeepSWE mashumaro A/B](history/2026-11-29-deepswe-mashumaro-response-timeout.md)
 stopped when A hit the 180-second provider response timeout. The last request's
 billing is unknown, so B was never started. No patch reached public or native
-checks. The per-request deadline is the observed blocker for this comparison.
+checks. Mini requests now support `response_timeout_seconds` to allow longer
+responses within the run deadline.
 
 The [Astroid checked submission pilot](history/2026-11-29-mini-checked-submission-pilot.md)
 ended at the model-call limit before B called `submit()`. A submitted and passed

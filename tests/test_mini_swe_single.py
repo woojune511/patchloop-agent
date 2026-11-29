@@ -51,6 +51,7 @@ def request(tmp_path, **overrides):
     {"env_file": "key"},
     {"repeat": 2},
     {"max_model_calls": 0},
+    {"response_timeout_seconds": 0},
     {"mock_commands": [{"name": "submit"}]},
 ])
 def test_scope_cannot_inherit_a_paid_allocation_or_mix_scripts_and_live(tmp_path, overrides):
@@ -107,9 +108,9 @@ def scenario(tmp_path, monkeypatch):
     monkeypatch.setattr(mini, "check_environment", lambda *args: events.append("isolation"))
     monkeypatch.setattr(mini.evaluation, "assess_patch", assess)
 
-    def execute():
-        return mini.solve(req, Agent, {"model": {}, "agent": {"system_template": "UPSTREAM"}},
-                          {"instance_id": "example"}, "PUBLIC ISSUE")
+    def execute(loaded=req, *, client=None):
+        return mini.solve(loaded, Agent, {"model": {}, "agent": {"system_template": "UPSTREAM"}},
+                          {"instance_id": "example"}, "PUBLIC ISSUE", client)
 
     return state, events, req, execute
 
@@ -125,6 +126,20 @@ def test_submitted_patch_is_evaluated_only_after_solver_cleanup(scenario):
     journal = DevJournal(req.state_root, "run_dev_mini").events()
     assert [e["event_type"] for e in journal] == ["mini_evaluation_started", "mini_finished"]
     assert all(e["schema_version"] == "dev-run-v1" and not e["official"] for e in journal)
+
+
+def test_request_forwards_custom_response_timeout_to_live_adapter(tmp_path, monkeypatch, scenario):
+    _, _, default, execute = scenario
+    req = request(tmp_path, provider="openai", env_file=tmp_path / "key", max_cost_usd="8",
+                  mock_commands=None, response_timeout_seconds=360)
+    assert "response_timeout_seconds" not in default.model_dump(mode="json")
+    assert req.model_dump(mode="json")["response_timeout_seconds"] == 360
+    model = SimpleNamespace(calls=0, uncertain=False, ledger=SimpleNamespace(spent_nanos=0))
+    counted = Mock(return_value=model)
+    monkeypatch.setattr(mini, "CountedModel", counted)
+    result = execute(req, client=object())
+    assert counted.call_args.kwargs["response_timeout_seconds"] == 360
+    assert result["native"] == "PASS" and result["model_calls"] == 1
 
 
 def test_mini_import_and_operator_command_do_not_load_registered_runner():

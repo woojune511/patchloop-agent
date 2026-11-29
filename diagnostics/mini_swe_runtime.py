@@ -25,6 +25,7 @@ from patchloop.util import sha256_bytes, sha256_json
 MODEL = "gpt-5.4-mini-2026-03-17"
 FULL_MODEL = "gpt-5.4-2026-03-05"
 FULL_MAX_INPUT_TOKENS = 250000
+DEFAULT_RESPONSE_TIMEOUT_SECONDS = 180
 UPSTREAM_REVISION = "a83fcae82d2a08f0ee0c688f9d137b3566c097f8"
 # The explicitly authorized rerun shares USD 24 with the stopped first attempt.
 PRIOR_COST_NANOS = 2403000
@@ -141,6 +142,7 @@ class CountedModel:
         self, client, config, root: Path, deadline: ExecutionDeadline, *,
         cap_usd=ROW_CAP, max_calls=40, max_input_tokens=None, model=MODEL,
         stop_event=None, admission_lock=None, check_on_submit=False,
+        response_timeout_seconds=DEFAULT_RESPONSE_TIMEOUT_SECONDS,
     ):
         self.check_on_submit = check_on_submit
         if client.max_retries != 0:
@@ -151,6 +153,8 @@ class CountedModel:
             raise ValueError("shared stop event and admission lock must be supplied together")
         if type(max_calls) is not int or max_calls <= 0:
             raise ValueError("positive model call limit required")
+        if type(response_timeout_seconds) is not int or response_timeout_seconds <= 0:
+            raise ValueError("positive model response timeout required")
         if max_input_tokens is None:
             max_input_tokens = FULL_MAX_INPUT_TOKENS if model == FULL_MODEL else 400000
         if type(max_input_tokens) is not int or max_input_tokens <= 0:
@@ -159,6 +163,7 @@ class CountedModel:
             raise ValueError("full-model input must stay within the reviewed 250000-token bound")
         self.client, self.config, self.deadline = client, config, deadline
         self.model = model
+        self.response_timeout_seconds = response_timeout_seconds
         self.stop_event, self.admission_lock = stop_event, admission_lock
         self.max_calls, self.max_input_tokens = max_calls, max_input_tokens
         self.ledger = DevCostLedger(cap_usd, pricing_for_model(model))
@@ -295,7 +300,7 @@ class CountedModel:
             try:
                 response = self.client.responses.create(
                     **request,
-                    timeout=self.deadline.bounded_timeout(180),
+                    timeout=self.deadline.bounded_timeout(self.response_timeout_seconds),
                 )
             except Exception as exc:
                 self._stop()

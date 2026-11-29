@@ -31,8 +31,7 @@ Run from the repository:
 uv run --locked patchloop run --request C:/pt/<fresh-request>.json
 ```
 
-The JSON fields are defined by `MiniRequest`. Paths are explicit; no historical
-manifest, allocation or machine-specific path is automatically selected.
+`MiniRequest` defines the JSON fields. Supply input paths explicitly.
 
 - `provider`: `mock` or `openai`.
 - `task`: a checked-in `tasks/dev-train/.../public.yaml`.
@@ -52,7 +51,8 @@ manifest, allocation or machine-specific path is automatically selected.
 - `model`: exact supported GPT-5.4 or GPT-5.4-mini snapshot; reasoning remains xhigh
   and the desired response ceiling remains 25,000 tokens.
 - `repeat`: 1. `max_model_calls`: 40, `max_actions`: 100, `solver_seconds`: 1470
-  by default. These are resource limits, not a live allocation.
+  by default.
+- `response_timeout_seconds`: 180 by default, capped by the remaining solver time.
 - `check_on_submit`: false by default. See [checked submission](mini-submit.md).
 - `review`: `none` (default), `branch-contract`, or `assumption-falsification`.
   Both experimental alternatives append one fixed instruction to the initial instance
