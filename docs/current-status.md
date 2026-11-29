@@ -121,6 +121,9 @@ the model-call limit before submitting. An
 matched the recorded diff and passed the public ExtraForbid and conflict
 probes. Independent grading passed 43/44 feature and 2,738/2,738 preservation
 cases. The live attempt remains unsubmitted.
+The [Adaptix overlay diagnosis](history/2026-11-30-deepswe-adaptix-alias-overlay.md)
+traced the one miss to concatenating aliases for overlapping fields. The last
+solver probe explicitly expected both configurations' aliases to remain valid.
 The [request audit](history/2026-11-30-deepswe-adaptix-call-cutoff.md) confirmed
 that passing local results reached the model, while no request reported the
 call ceiling or remaining calls.
