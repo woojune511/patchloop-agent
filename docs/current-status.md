@@ -110,6 +110,9 @@ remains optional. In the [pydicom prompt pair](history/2026-11-30-pydicom-1413-b
 both fresh solves observed the byte split, submitted on their first attempt, and
 passed the public byte replay and native grading. One pair showed no advantage
 for the added instruction on this task.
+The [setter-only replay](history/2026-11-30-pydicom-1413-guidance-scope.md)
+passed the same checks. The guidance run expanded its patch after observing an
+OV JSON failure that is separate from the reported OL save path.
 
 Choose the next correction or diagnostic from current public task/source/action/check
 evidence, considering recurrence and correctness or reliability impact. Before a
