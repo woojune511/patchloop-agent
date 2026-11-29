@@ -48,8 +48,12 @@ the clean public recheck, with independent native FAIL. The
 [larger-allowance B follow-up](history/2026-11-29-mini-checked-submission-b80.md)
 submitted after two test-file scope rejections. Its clean public check passed and
 native acceptance failed. A [public CLI replay](history/2026-11-29-astroid-submitted-patch-cli-replay.md)
-reproduced the reported F0010 on both the base and B's submitted patch. Live
-public-test-failure recovery remains unobserved.
+reproduced the reported F0010 on both the base and that submitted patch.
+The [B rerun with Pylint available](history/2026-11-29-astroid-b-prepared-pylint.md)
+reproduced the CLI failure, fixed it, and passed both checked submission and
+independent native evaluation. The exact submitted patch also passed the CLI
+replay and the targeted symlink test. Live public-test-failure recovery remains
+unobserved.
 The [caller trace](history/2026-11-29-astroid-cli-target-selection.md) located the
 missing initializer in Pylint's analysis target list after module-name fallback.
 A [literal-dot check](history/2026-11-29-astroid-literal-dot-cli-check.md) resolved
