@@ -49,8 +49,11 @@ def native_identity(native_python=None):
     }
 
 
-def task_text(public: PublicTask) -> str:
+def task_text(public: PublicTask, *, check_on_submit: bool = False) -> str:
     """Only the public contract is accepted by this projection function."""
+    constraints = public.constraints.model_dump(mode="json")
+    if check_on_submit:
+        constraints.pop("additive_test_roots", None)
     return (
         public.issue.title
         + "\n\n"
@@ -58,7 +61,7 @@ def task_text(public: PublicTask) -> str:
         + "\n\nPublic task contract (not additional bug hints):\n"
         + canonical_json(
             {
-                "constraints": public.constraints.model_dump(mode="json"),
+                "constraints": constraints,
                 "visible_checks": [c.model_dump(mode="json") for c in public.visible_checks],
             }
         )

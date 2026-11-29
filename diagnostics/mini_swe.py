@@ -69,7 +69,9 @@ ASSUMPTION_REVIEW = (
 CHECKED_SUBMISSION_TASK = """{{task}}
 
 Use bash to inspect, edit, and run any checks you need. Keep temporary files in /tmp.
-Edit source files in /testbed. Stage any intended new source file with git add -N.
+Submit source changes only and keep the repository's test files unchanged.
+Write any new reproduction scripts or tests in /tmp and run them with bash.
+Stage any intended new source file with git add -N.
 When you judge the issue resolved, call submit() on its own. It checks your current
 patch against all required public checks in a clean environment. If a check fails,
 use the returned result to continue working and call submit() again when ready.
@@ -292,7 +294,7 @@ def prepare(request, *, instance_template=None, runtime_files=RUNTIME_FILES, ext
     }
     if request.check_on_submit:
         row["public_task"] = public
-    text = evaluation.task_text(public)
+    text = evaluation.task_text(public, check_on_submit=request.check_on_submit)
     (root / "task.txt").write_bytes(text.encode("utf-8"))
     _write_once(root / "config.json", config)
     manifest = {

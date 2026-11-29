@@ -331,7 +331,8 @@ def test_checked_bash_labels_omitted_output_in_the_observation(tmp_path):
 
 
 @pytest.mark.parametrize("review,candidates,visibility,strategy", [
-    (None, None, None, None), ("branch-contract", None, None, None),
+    (None, None, None, None), ("checked-submit", None, None, None),
+    ("branch-contract", None, None, None),
     ("assumption-falsification", None, None, None),
     ("fixed-assumption", 1, None, None), ("fixed-assumption", 3, None, None),
     ("none", None, "shown", None), ("none", None, "hidden", None),
@@ -344,8 +345,11 @@ def test_checked_bash_labels_omitted_output_in_the_observation(tmp_path):
 def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     tmp_path, monkeypatch, review, candidates, visibility, strategy,
 ):
-    selected_review = "assumption-falsification" if candidates else review
-    req = request(tmp_path, **({"review": selected_review} if selected_review else {}))
+    checked_submit = review == "checked-submit"
+    selected_review = None if checked_submit else review
+    if candidates:
+        selected_review = "assumption-falsification"
+    req = request(tmp_path, review=selected_review or "none", check_on_submit=checked_submit)
     prepare = mini.prepare
     if candidates or visibility:
         patch = tmp_path / "candidate.patch"
@@ -389,6 +393,13 @@ def test_prepare_binds_public_source_and_keeps_private_inputs_outside_agent(
     instruction = {None: "", "none": "", "branch-contract": mini.BRANCH_CONTRACT_REVIEW,
                    "assumption-falsification": mini.ASSUMPTION_REVIEW}[selected_review]
     expected_prompt = "{{task}}" + ("\n\n" + instruction if selected_review else "")
+    assert public.constraints.additive_test_roots
+    assert ('"additive_test_roots"' in text) is not checked_submit
+    if checked_submit:
+        expected_prompt = mini.CHECKED_SUBMISSION_TASK
+        assert "Submit source changes only" in config["agent"]["instance_template"]
+        assert "tests in /tmp" in config["agent"]["instance_template"]
+        assert row["public_task"].constraints == public.constraints
     if candidates:
         instruction = (mini.ASSUMPTION_REVIEW if candidates == 1
                        else fixed_review.THREE_CANDIDATE_REVIEW)

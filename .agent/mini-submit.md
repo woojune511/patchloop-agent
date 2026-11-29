@@ -3,7 +3,9 @@
 Set `check_on_submit` to true in a single-task request with registered
 `visible_checks`. The solver has `bash(command)` and `submit()` and uses the
 upstream linear history with a short solving prompt. Call `submit()` alone.
-Keep scratch files in `/tmp` and stage intended new source files with `git add -N`.
+Submit source changes only. Keep repository tests unchanged and write temporary
+tests and reproductions in `/tmp`. The solver's task projection omits the additive
+test allowance. Stage intended new source files with `git add -N`.
 In mock mode, use `{"name":"submit"}` in `mock_commands` for a scripted tool call.
 
 The operator captures the patch against the initial source and streams its exact

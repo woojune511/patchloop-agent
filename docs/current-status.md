@@ -12,7 +12,8 @@ the loop. Older PatchLoop solving policies are not automatically carried over.
 Main command from the checkout is `uv run --locked patchloop run --request <request.json>`.
 For new work, read the [mini contract](../.agent/mini-swe.md) and linked source/tests.
 An explicit `check_on_submit` mode checks each candidate on a fresh public base
-and returns test failures to the same solving loop. The default request remains
+and returns test failures to the same solving loop. It prompts for source-only
+submission and temporary tests in `/tmp`. The default request remains
 the pinned mini-SWE comparison path.
 The [registered-tool guide](../.agent/guide.md) applies to retained `dev`/`repair`
 commands. New registered-tool turns offer `edit_files` for mutations, and prior
