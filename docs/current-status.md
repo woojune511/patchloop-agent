@@ -70,6 +70,9 @@ replay and the targeted symlink test. A [seeded B recovery](history/2026-11-29-a
 received a real symlink test failure in its first model request and revised the
 patch. The resubmission passed public regression, the F0010 CLI replay, and
 native evaluation. A public test failure during a fresh solve remains unobserved.
+The [Astroid feedback-detail preflight](history/2026-11-30-astroid-feedback-detail-preflight.md)
+verified that the two first model inputs differ only in the public failure
+details. The proposed live comparison has not run.
 The [caller trace](history/2026-11-29-astroid-cli-target-selection.md) located the
 missing initializer in Pylint's analysis target list after module-name fallback.
 A [literal-dot check](history/2026-11-29-astroid-literal-dot-cli-check.md) resolved
